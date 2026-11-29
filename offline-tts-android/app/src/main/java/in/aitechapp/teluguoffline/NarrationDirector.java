@@ -301,6 +301,12 @@ public final class NarrationDirector {
         continue;
       }
       current.append(c);
+      if (c == '.' && i + 2 < value.length() && value.charAt(i + 1) == '.' && value.charAt(i + 2) == '.') {
+        while (i + 1 < value.length() && value.charAt(i + 1) == '.') current.append(value.charAt(++i));
+        addCapped(out, current.toString(), maxChars);
+        current.setLength(0);
+        continue;
+      }
       boolean innerDot =
           c == '.'
               && i > 0

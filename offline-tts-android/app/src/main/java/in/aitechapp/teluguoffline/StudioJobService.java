@@ -301,13 +301,24 @@ public final class StudioJobService extends Service {
     }
     List<NarrationDirector.Segment> renderSegments =
         speech.renderSegments(plan.segments);
+    if (voice.tiny()) {
+      List<NarrationDirector.Segment> adjusted = new java.util.ArrayList<>();
+      for (NarrationDirector.Segment segment : renderSegments) {
+        String ending = segment.text.trim();
+        int pause = ending.endsWith("...") ? 160
+            : ending.endsWith(",") && speech.commaBuffer ? 90
+            : ending.endsWith(".") ? 200 : segment.pauseAfterMs;
+        adjusted.add(new NarrationDirector.Segment(segment.text, segment.emotion, segment.rate, segment.pitch, pause));
+      }
+      renderSegments = adjusted;
+    }
     boolean soft = voice.tiny() && speech.femaleSoftening && voice.gender.equals("Female");
     boolean waveformQuestions = speech.questionLift;
     AlternativePack checkerPack=AlternativePack.pronunciation(store.root);
     boolean checkWords=getSharedPreferences("StudioActivity", 0).getBoolean("verifyWords", true) && checkerPack.ready();
     StringBuilder spokenIdentity =
         new StringBuilder((voice.hima() ? "hima-diction-v087/" : "delivery-v085-acoustic/"))
-            .append("studio-v0815/").append(speech.synthesisCleanup).append('/').append(checkWords).append("/").append(plan.cloneProfile).append("/").append(voice.id).append("/").append(speech.warmthEq).append("/").append(speech.youtuber)
+            .append("studio-v0816/").append(speech.synthesisCleanup).append('/').append(checkWords).append("/").append(plan.cloneProfile).append("/").append(voice.id).append("/").append(speech.warmthEq).append("/").append(speech.youtuber)
             .append(speech.durationGuard)
             .append(speech.questionLift)
             .append('/')

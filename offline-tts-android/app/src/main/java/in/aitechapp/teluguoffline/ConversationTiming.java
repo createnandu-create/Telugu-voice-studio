@@ -34,13 +34,7 @@ final class ConversationTiming {
 
   // Only remove excess near-silence outside the utterance. Keep a margin for quiet consonants.
   static float[] trimPadding(float[] audio, int hz) {
-    int first = 0, end = audio.length;
-    while (first < end && Math.abs(audio[first]) < .001f) first++;
-    if (first == end) return audio;
-    while (end > first && Math.abs(audio[end - 1]) < .001f) end--;
-    first = Math.max(0, first - hz / 40);
-    end = Math.min(audio.length, end + hz / 25);
-    return first == 0 && end == audio.length ? audio : Arrays.copyOfRange(audio, first, end);
+    return audio;
   }
 
   static void shapeDelivery(float[] pcm, NarrationDirector.Emotion emotion) {

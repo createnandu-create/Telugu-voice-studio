@@ -27,6 +27,12 @@ public final class ConversationTimingTest {
     }) != first) throw new AssertionError("Preserve speech when the optional take fails");
     if (ConversationTiming.targetSeconds("hello world", 1) != 0)
       throw new AssertionError("Do not estimate unexpanded English");
+    float[] quiet = {0, .00001f, .00002f, .2f, .00001f, 0};
+    if (!java.util.Arrays.equals(quiet, ConversationTiming.trimPadding(quiet, 24000)))
+      throw new AssertionError("Quiet consonants and native padding must remain intact");
+    var ellipsis = NarrationDirector.split("ఆగండి... ఇప్పుడు చూడండి.", 175);
+    if (ellipsis.size() != 2 || !ellipsis.get(0).equals("ఆగండి..."))
+      throw new AssertionError("Ellipsis must remain with its preceding phrase");
     System.out.println("PASS conversational timing, bypass, alternate take and silence guard");
   }
 }

@@ -15,8 +15,15 @@ abstract class AlternativeVoice implements AutoCloseable {
   AlternativeVoice(AtomicBoolean cancel) { this.cancel = cancel; }
 
   final OrtSession session(File file) throws OrtException {
+    return session(file, 2);
+  }
+
+  final OrtSession session(File file, int threads) throws OrtException {
     try (OrtSession.SessionOptions opts = new OrtSession.SessionOptions()) {
-      opts.setIntraOpNumThreads(2);
+      opts.setIntraOpNumThreads(threads);
+      if (threads == 4) opts.addConfigEntry("session.intra_op.allow_spinning","0");
+      opts.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
+      opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
       opts.setInterOpNumThreads(1);
       OrtSession s = env.createSession(file.getPath(), opts);
       sessions.add(s);

@@ -25,14 +25,16 @@ public final class StudioMastering {
     public long frames;
     public int iterations, sourceRate;
     public boolean warmth;
+    public int channels = 2;
 
     public String json() {
       return String.format(
           Locale.US,
-          "{\"preset\":\"%s\",\"source_rate\":%d,\"warmth_eq\":%s,\"fade_in_ms\":15,\"sample_rate\":44100,\"channels\":2,\"head_frames\":6615,\"tail_frames\":4410,\"pre_limit_lufs\":%.4f,\"output_lufs\":%.4f,\"true_peak_dbtp_4x\":%.4f,\"drive_db\":%.4f,\"iterations\":%d,\"frames\":%d}",
+          "{\"preset\":\"%s\",\"source_rate\":%d,\"warmth_eq\":%s,\"fade_in_ms\":15,\"sample_rate\":44100,\"channels\":%d,\"head_frames\":6615,\"tail_frames\":4410,\"pre_limit_lufs\":%.4f,\"output_lufs\":%.4f,\"true_peak_dbtp_4x\":%.4f,\"drive_db\":%.4f,\"iterations\":%d,\"frames\":%d}",
           VERSION,
           sourceRate,
           warmth,
+          channels,
           inputLufs,
           outputLufs,
           truePeakDbtp,
@@ -259,11 +261,12 @@ public final class StudioMastering {
     double[] peaks;
   }
 
-  private static Analysis analyze(Signal signal, boolean collect, AtomicBoolean cancel)
+  private static Analysis analyze(Signal signal, boolean collect, int channels, AtomicBoolean cancel)
       throws IOException {
-    Meter meter = new Meter();
+    Meter meter = new Meter(RATE, channels);
     Analysis a = new Analysis();
-    if (collect) a.peaks = new double[(int) ((signal.size() + BLOCK - 1) / BLOCK)];
+    int block = channels == 1 ? RATE / 250 : BLOCK;
+    if (collect) a.peaks = new double[(int) ((signal.size() + block - 1) / block)];
     for (long n = 0; n < signal.size(); n++) {
       if ((n & 4095) == 0) check(cancel);
       meter.add(signal.get(n));
@@ -271,7 +274,7 @@ public final class StudioMastering {
       for (int p = 0; p < 4; p++) peak = Math.max(peak, Math.abs(sinc(signal, n, p)));
       a.peak = Math.max(a.peak, peak);
       if (collect) {
-        int b = (int) (n / BLOCK);
+        int b = (int) (n / block);
         a.peaks[b] = Math.max(a.peaks[b], peak);
       }
     }
@@ -283,8 +286,9 @@ public final class StudioMastering {
     for (int i = 0; i < bytes; i++) out.write((int) (value >> (8 * i)) & 255);
   }
 
-  private static void header(DataOutputStream out, long frames) throws IOException {
-    long bytes = frames * 4;
+  private static void header(DataOutputStream out, long frames, int channels) throws IOException {
+    int stride = channels * 2;
+    long bytes = frames * stride;
     if (bytes > 0xffffffffL - 36)
       throw new IOException("Stereo WAV exceeds 4 GB; split the script.");
     out.writeBytes("RIFF");
@@ -292,31 +296,32 @@ public final class StudioMastering {
     out.writeBytes("WAVEfmt ");
     le(out, 16, 4);
     le(out, 1, 2);
-    le(out, 2, 2);
+    le(out, channels, 2);
     le(out, RATE, 4);
-    le(out, RATE * 4, 4);
-    le(out, 4, 2);
+    le(out, RATE * stride, 4);
+    le(out, stride, 2);
     le(out, 16, 2);
     out.writeBytes("data");
     le(out, bytes, 4);
   }
 
-  private static void silence(DataOutputStream out, int frames) throws IOException {
-    for (int i = 0; i < frames; i++) out.writeInt(0);
+  private static void silence(DataOutputStream out, int frames, int channels) throws IOException {
+    for (int i = 0; i < frames * channels; i++) out.writeShort(0);
   }
 
   /** 10ms block-peak lookahead, one-block hold, 80ms release. Verified after PCM quantization. */
   private static void limit(
-      Signal signal, double[] peaks, double drive, double guard, File path, AtomicBoolean cancel)
+      Signal signal, double[] peaks, double drive, double guard, File path, int channels, AtomicBoolean cancel)
       throws IOException {
-    double envelope = 1, release = 1 - Math.exp(-1.0 / (.080 * RATE));
+    int block = channels == 1 ? RATE / 250 : BLOCK;
+    double envelope = 1, release = 1 - Math.exp(-1.0 / ((channels == 1 ? .035 : .080) * RATE));
     try (DataOutputStream out =
         new DataOutputStream(new BufferedOutputStream(new FileOutputStream(path), 65536))) {
-      header(out, HEAD + signal.size() + TAIL);
-      silence(out, HEAD);
+      header(out, HEAD + signal.size() + TAIL, channels);
+      silence(out, HEAD, channels);
       for (long n = 0; n < signal.size(); n++) {
         if ((n & 4095) == 0) check(cancel);
-        int b = (int) (n / BLOCK);
+        int b = (int) (n / block);
         double local = 0;
         for (int j = Math.max(0, b - 1); j <= Math.min(peaks.length - 1, b + 1); j++)
           local = Math.max(local, peaks[j]);
@@ -326,10 +331,9 @@ public final class StudioMastering {
         if (!Double.isFinite(value) || Math.abs(value) > 1)
           throw new IOException("Mastering produced out-of-range PCM.");
         int pcm = (int) Math.round(value * 32767);
-        le(out, pcm, 2);
-        le(out, pcm, 2);
+        for (int ch = 0; ch < channels; ch++) le(out, pcm, 2);
       }
-      silence(out, TAIL);
+      silence(out, TAIL, channels);
     }
   }
 
@@ -341,6 +345,12 @@ public final class StudioMastering {
   public static Report process(
       File raw, File destination, AtomicBoolean cancel, Progress progress, boolean warmth)
       throws IOException {
+    return process(raw, destination, cancel, progress, warmth, false);
+  }
+
+  static Report process(File raw, File destination, AtomicBoolean cancel, Progress progress,
+      boolean warmth, boolean hima) throws IOException {
+    int channels = hima ? 1 : 2;
     int sourceRate = PcmWave.sampleRate(raw);
     if (sourceRate != 22050 && sourceRate != 24000)
       throw new IOException("Unsupported native synthesis rate: " + sourceRate);
@@ -372,6 +382,7 @@ public final class StudioMastering {
           DataOutputStream out =
               new DataOutputStream(new BufferedOutputStream(new FileOutputStream(floats), 65536))) {
         Biquad low = Biquad.shelf(180, 3, false), high = Biquad.shelf(6000, -2.5, true);
+        VoiceDeliveryDsp.Biquad presence = new VoiceDeliveryDsp.Biquad(RATE, 3500, 2, .8);
         for (long n = 0; n < frames; n++) {
           if ((n & 4095) == 0) check(cancel);
           double v;
@@ -383,31 +394,34 @@ public final class StudioMastering {
             v = 0;
             for (int k = 0; k < 32; k++) v += input.get(frame + k - 15) * phases[phase][k];
           }
-          if (warmth) v = high.next(low.next(v));
+          if (hima) v = presence.process(v);
+          else if (warmth) v = high.next(low.next(v));
           if (!Double.isFinite(v)) throw new IOException("Invalid DSP output.");
           out.writeFloat((float) v);
         }
       }
       try (Samples warm = new Samples(floats, 0, 4, true, frames)) {
-        Analysis baseline = analyze(warm, true, cancel);
+        Analysis baseline = analyze(warm, true, channels, cancel);
         if (!Double.isFinite(baseline.lufs))
           throw new IOException(
               "Audio is too short or silent for gated -14 LUFS mastering. Raw audio retained.");
         Report report = new Report();
+        report.channels = channels;
         report.sourceRate = sourceRate;
         report.warmth = warmth;
         report.inputLufs = baseline.lufs;
         report.frames = frames + HEAD + TAIL;
         double driveDb = TARGET_LUFS - baseline.lufs;
-        for (int attempt = 0; attempt < 8; attempt++) {
+        double previousError = Double.NaN, previousDrive = driveDb;
+        for (int attempt = 0; attempt < 16; attempt++) {
           check(cancel);
           progress.update("Mastering · loudness / true-peak verification " + (attempt + 1));
           double drive = Math.pow(10, driveDb / 20), guard = 1;
           Analysis measured = null;
           for (int peakPass = 0; peakPass < 3; peakPass++) {
-            limit(warm, baseline.peaks, drive, guard, part, cancel);
-            try (Samples output = new Samples(part, 44, 4, false, report.frames)) {
-              measured = analyze(output, false, cancel);
+            limit(warm, baseline.peaks, drive, guard, part, channels, cancel);
+            try (Samples output = new Samples(part, 44, channels * 2, false, report.frames)) {
+              measured = analyze(output, false, channels, cancel);
             }
             if (measured.peak <= Math.pow(10, CEILING_DBTP / 20)) break;
             guard *= LIMIT / measured.peak;
@@ -426,7 +440,15 @@ public final class StudioMastering {
           }
           if (!Double.isFinite(error))
             throw new IOException("Could not measure mastered loudness.");
-          driveDb += error;
+          double step = error;
+          if (Double.isFinite(previousError) && Math.abs(previousError-error) > .001) {
+            double estimate = error * (driveDb-previousDrive) / (previousError-error);
+            if (Double.isFinite(estimate) && estimate * error > 0)
+              step = Math.copySign(Math.min(Math.abs(estimate), 6), error);
+          }
+          previousError = error;
+          previousDrive = driveDb;
+          driveDb += step;
           if (Math.abs(driveDb) > 60) break;
         }
         throw new IOException(

@@ -113,7 +113,7 @@ public final class SpeechSettings {
   }
 
   public String spoken(String original) {
-    String text = PronunciationLexicon.apply(original.replaceAll("[.]{3,}", " "), dictionary, readDigits, explainTechnical, englishNotation);
+    String text = PronunciationLexicon.apply(original.replaceAll("[.]{3,}|…+", " "), dictionary, readDigits, explainTechnical, englishNotation);
     return englishNotation ? text.replaceAll("[,.]+", " ").replaceAll(" +", " ").trim() : text;
   }
 }

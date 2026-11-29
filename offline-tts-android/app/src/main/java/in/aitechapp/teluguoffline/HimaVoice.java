@@ -16,6 +16,9 @@ final class HimaVoice extends AlternativeVoice {
   private final OrtSession step, frame, decoder;
   private final HimaTokenizer tokenizer;
   private final String name;
+  private String cachedPrompt;
+  private OrtSession.Result cachedPrefix;
+  private float[] cachedHead;
   private final HimaCondition condition;
 
   HimaVoice(File dir, String name, AtomicBoolean cancel) throws Exception {
@@ -30,9 +33,9 @@ final class HimaVoice extends AlternativeVoice {
     voices = condition == null ? tensors(new File(dir,"voices.safetensors")) : Collections.emptyMap();
     tokenizer = new HimaTokenizer(new File(dir,"tokenizer.model"));
     try {
-      step=session(new File(graphDir,"step_int8.onnx"));
-      frame=session(new File(graphDir,"frame_int8.onnx"));
-      decoder=session(new File(dir,"decoder_int8.onnx"));
+      step=session(new File(graphDir,"step_int8.onnx"),4);
+      frame=session(new File(graphDir,"frame_int8.onnx"),4);
+      decoder=session(new File(dir,"decoder_int8.onnx"),4);
     } catch (OrtException e) { close(); throw e; }
   }
 
@@ -111,8 +114,7 @@ final class HimaVoice extends AlternativeVoice {
 
   float[] render(String text, float rate) throws Exception {
     text=spokenForm(text);
-    if (!name.equals("Karthik") && !name.equals("Sravani"))
-      text=text.replace("ఏఐ టెక్","ఏ ఐ టెక్");
+    text=text.replace("ఏ ఐ టెక్","ఏఐటెక్").replace("ఏఐ టెక్","ఏఐటెక్");
     // Number expansion can turn a short editor line into a prompt longer than the decoder window.
     int middle = text.length() / 2;
     int left = text.lastIndexOf(' ', middle), right = text.indexOf(' ', middle);
@@ -130,11 +132,19 @@ final class HimaVoice extends AlternativeVoice {
     // prompt must also tell the autoregressive model where the utterance ends.
     String prompt=text.trim().replaceFirst("[,;:，；：]+$", ".");
     if (!prompt.matches("(?s).*[.!?।！？…]$")) prompt+=".";
-    int[] ids=tokenizer.encode(prompt);
-    float[] vec=condition==null?voices.get("vec_"+name):condition.speaker;
-    float[] ref=condition==null?voices.get("ref_"+name):condition.ref;
-    if (vec==null || ref==null) throw new IOException("Missing Hima speaker "+name);
-    float[] rows=prefix(ids,vec,ref), head=project("head_voice.weight",vec,0,192,null);
+    if (!prompt.equals(cachedPrompt)) {
+      float[] vec = condition == null ? voices.get("vec_"+name) : condition.speaker;
+      float[] ref = condition == null ? voices.get("ref_"+name) : condition.ref;
+      if (vec == null || ref == null) throw new IOException("Missing Hima speaker "+name);
+      float[] rows = prefix(tokenizer.encode(prompt), vec, ref);
+      try (OnnxTensor empty = floats(new float[0],2,9,0,64)) {
+        OrtSession.Result initial = advance(rows,empty,null);
+        if (cachedPrefix != null) cachedPrefix.close();
+        cachedPrefix = initial;
+        cachedPrompt = prompt;
+        cachedHead = project("head_voice.weight",vec,0,192,null);
+      }
+    }
     int chars=(int)text.codePoints().filter(c -> Character.isLetterOrDigit(c) || (c>=0xc00 && c<=0xc7f)).count();
     int limit=Math.min(LIMIT,Math.max(40,(int)Math.ceil((.184*chars+1)*12.5)));
     Random random=new Random(31L*text.hashCode()+name.hashCode()+Float.floatToIntBits(rate)-Float.floatToIntBits(1f));
@@ -142,7 +152,7 @@ final class HimaVoice extends AlternativeVoice {
     double expected = ConversationTiming.targetSeconds(text, rate);
     int minimumSamples = expected >= 3 ? (int)(expected * .45 * 24000) : 0;
     for(int attempt=0;attempt<6;attempt++) {
-      float[] pcm=take(rows,head,Math.min(LIMIT,limit + attempt * 12),random);
+      float[] pcm=take(cachedPrefix,cachedHead,Math.min(LIMIT,limit + attempt * 12),random);
       if (pcm != null) {
         float[] spoken = ConversationTiming.trimPadding(pcm, 24000);
         if (spoken.length >= minimumSamples && audible(spoken)) return spoken;
@@ -162,11 +172,11 @@ final class HimaVoice extends AlternativeVoice {
     return speech;
   }
 
-  private float[] take(float[] rows, float[] head, int limit, Random rng) throws Exception {
+  private float[] take(OrtSession.Result initial, float[] head, int limit, Random rng) throws Exception {
     float[] latents=new float[limit*LATENT], mean=weights.get("emb_mean"), std=weights.get("emb_std");
     try (OnnxTensor empty=floats(new float[0],2,9,0,64);
          OnnxTensor speaker=floats(head,1,WIDTH); OnnxTensor guidance=floats(new float[]{1.25f},1)) {
-      OrtSession.Result past=advance(rows,empty,null);
+      OrtSession.Result past=initial;
       try {
         for(int t=0;t<limit;t++) {
           OfflineDenoiser.check(cancel);
@@ -189,12 +199,18 @@ final class HimaVoice extends AlternativeVoice {
               float[] row=array(next.get(2)), pair=new float[2*WIDTH];
               System.arraycopy(row,0,pair,0,WIDTH); System.arraycopy(row,0,pair,WIDTH,WIDTH);
               OrtSession.Result updated=advance(pair,empty,past);
-              past.close(); past=updated;
+              if (past != initial) past.close();
+              past=updated;
             }
           }
         }
         return null;
-      } finally { past.close(); }
+      } finally { if (past != initial) past.close(); }
     }
+  }
+
+  @Override public void close() throws OrtException {
+    if (cachedPrefix != null) cachedPrefix.close();
+    super.close();
   }
 }

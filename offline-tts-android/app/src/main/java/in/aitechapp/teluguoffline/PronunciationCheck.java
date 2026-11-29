@@ -115,18 +115,23 @@ final class PronunciationCheck implements AutoCloseable {
     float[] generate(String text, float rate) throws Exception;
   }
 
+  private static final java.util.regex.Pattern TRAILING_HUM =
+      java.util.regex.Pattern.compile("(?:^|\\s)(?:హ్?మ+[్మ]*|మ్మ్+)[.!?…\\s]*$");
+
   static final class Take {
     final float[] pcm;
     final WordCoverage coverage;
     final boolean missingBrand;
     final double loss;
+    final boolean extraHum;
 
     Take(float[] pcm, String text, String heard) {
       this.pcm = pcm;
       coverage = WordCoverage.compare(text, heard);
       String target = letters(text);
       missingBrand = target.contains("ఏఐటెక్") && !hasFullBrand(heard);
-      double penalty = missingBrand ? .45 : 0;
+      extraHum = TRAILING_HUM.matcher(heard).find() && !TRAILING_HUM.matcher(text).find();
+      double penalty = (missingBrand ? .45 : 0) + (extraHum ? .40 : 0);
       if (target.contains("వాట్ఏపర్ఫెక్ట్") && !letters(heard).contains("వాట్ఏ")) penalty += .25;
       loss = coverage.characterError + .28 * Math.min(3, coverage.missing) + penalty;
     }
@@ -264,7 +269,23 @@ final class PronunciationCheck implements AutoCloseable {
 
   static float[] renderNamed(PronunciationCheck checker, String text, float rate, int hz,
                              boolean directed, AlternativeVoice voice) throws Exception {
-    return render(checker, text, rate, hz, directed, voice::render);
+    float[] original = render(checker, text, rate, hz, directed, voice::render);
+    if (checker == null || checker.reviewWord.isEmpty() || !(voice instanceof HimaVoice)) return original;
+    String diction = text.replace("థంబ్నెయిల్","థంబ్ నెయిల్").replace("థంబ్నైల్","థంబ్ నైల్")
+        .replace("టైటిల్","టైటల్").replace("పిక్సెల్ ల్యాబ్","పిక్సెల్ లాబ్");
+    if (diction.equals(text) || original.length > hz * 30) return original;
+    Take best = new Take(original, text, checker.recognize(original, hz));
+    try {
+      float[] pcm = voice.render(diction, rate);
+      if (pcm.length >= hz / 5 && pcm.length <= hz * 30) {
+        Take alternate = new Take(pcm, text, checker.recognize(pcm, hz));
+        if (alternate.improvesOn(best)) best = alternate;
+      }
+    } catch (ConversationTiming.UnusableTake rejected) {
+      // Keep the complete reading when the alternate acoustic spelling fails.
+    }
+    checker.reviewWord = "";
+    return checker.finish(text, best);
   }
 
   public void close() throws OrtException {session.close();}

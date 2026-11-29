@@ -238,7 +238,7 @@ public final class VoiceDeliveryDsp {
   }
 
   /** RBJ peaking filters: +2 dB at 250 Hz; -2 dB at 4 kHz. No high-shelf sibilant removal. */
-  private static final class Biquad {
+  static final class Biquad {
     final double b0, b1, b2, a1, a2;
     double z1, z2;
 

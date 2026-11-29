@@ -313,7 +313,7 @@ public final class NarrationDirector {
               && i + 1 < value.length()
               && !Character.isWhitespace(value.charAt(i - 1))
               && !Character.isWhitespace(value.charAt(i + 1));
-      if ((c == '.' && !innerDot && !(hasBrand && i >= brand.start())) || (c == '!' && !(i+1 < value.length() && value.charAt(i+1) == '=')) || c == '?' || c == '।' || c == '॥') {
+      if ((c == '.' && !innerDot && !(hasBrand && i >= brand.start())) || (c == '!' && !(i+1 < value.length() && value.charAt(i+1) == '=')) || c == '?' || c == '।' || c == '॥' || c == '…') {
         // Preserve punctuation and next sentence independence.
         addCapped(out, current.toString(), maxChars);
         current.setLength(0);

@@ -37,6 +37,18 @@ final class ConversationTiming {
     return audio;
   }
 
+  static float[] finishClause(float[] pcm, int hz) {
+    // Below half a PCM16 unit is digital silence in the exported recording.
+    int end = pcm.length;
+    while (end > 0 && Math.abs(pcm[end-1]) < .5f / 32768) end--;
+    int keep = Math.min(pcm.length, end + hz * 120 / 1000);
+    float[] output = keep == pcm.length ? pcm : Arrays.copyOf(pcm, keep);
+    int fade = Math.min(end, hz / 50);
+    for (int i = 0; i < fade; i++)
+      output[end-fade+i] *= (fade-1-i) / (float)Math.max(1,fade-1);
+    return output;
+  }
+
   static void shapeDelivery(float[] pcm, NarrationDirector.Emotion emotion) {
     double accent;
     switch (emotion) {

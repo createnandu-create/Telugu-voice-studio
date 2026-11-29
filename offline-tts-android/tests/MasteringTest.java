@@ -41,6 +41,15 @@ public final class MasteringTest {
       check(b[i] == 0, "100ms exact zero tail");
     for (int i = 44; i < b.length; i += 4)
       check(b[i] == b[i + 2] && b[i + 1] == b[i + 3], "dual mono stereo");
+    File mono = new File(root, "hima.wav");
+    var monoReport = StudioMastering.process(raw, mono, new AtomicBoolean(), status -> {}, false, true);
+    check(mono.length() == 44 + monoReport.frames * 2 && monoReport.channels == 1, "mono master size");
+    check(Math.abs(monoReport.outputLufs + 14) <= .03 && monoReport.truePeakDbtp <= -1, "mono loudness and peak");
+    float[] clause = new float[24000];
+    clause[999] = .00004f;
+    clause[479] = .1f;
+    float[] ended = ConversationTiming.finishClause(clause, 24000);
+    check(ended.length == 1000+2880 && ended[479] == .1f && ended[999] == 0, "fade only at tail and retain 120 ms");
     File cancelled = new File(root, "cancelled.wav");
     Files.write(cancelled.toPath(), new byte[] {7});
     boolean stopped = false;

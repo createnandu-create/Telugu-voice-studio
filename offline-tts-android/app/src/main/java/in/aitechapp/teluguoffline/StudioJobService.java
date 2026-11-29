@@ -301,11 +301,11 @@ public final class StudioJobService extends Service {
     }
     List<NarrationDirector.Segment> renderSegments =
         speech.renderSegments(plan.segments);
-    if (voice.tiny()) {
+    if (voice.tiny() || voice.hima()) {
       List<NarrationDirector.Segment> adjusted = new java.util.ArrayList<>();
       for (NarrationDirector.Segment segment : renderSegments) {
         String ending = segment.text.trim();
-        int pause = ending.endsWith("...") ? 160
+        int pause = (ending.endsWith("...") || ending.endsWith("…")) ? 160
             : ending.endsWith(",") && speech.commaBuffer ? 90
             : ending.endsWith(".") ? 200 : segment.pauseAfterMs;
         adjusted.add(new NarrationDirector.Segment(segment.text, segment.emotion, segment.rate, segment.pitch, pause));
@@ -318,7 +318,7 @@ public final class StudioJobService extends Service {
     boolean checkWords=getSharedPreferences("StudioActivity", 0).getBoolean("verifyWords", true) && checkerPack.ready();
     StringBuilder spokenIdentity =
         new StringBuilder((voice.hima() ? "hima-diction-v087/" : "delivery-v085-acoustic/"))
-            .append("studio-v0816/").append(speech.synthesisCleanup).append('/').append(checkWords).append("/").append(plan.cloneProfile).append("/").append(voice.id).append("/").append(speech.warmthEq).append("/").append(speech.youtuber)
+            .append("studio-v0817/").append(speech.synthesisCleanup).append('/').append(checkWords).append("/").append(plan.cloneProfile).append("/").append(voice.id).append("/").append(speech.warmthEq).append("/").append(speech.youtuber)
             .append(speech.durationGuard)
             .append(speech.questionLift)
             .append('/')
@@ -409,6 +409,7 @@ public final class StudioJobService extends Service {
             String spoken = inputs.get(i);
             float[] samples = PronunciationCheck.renderNamed(checker,spoken,s.rate,voice.sampleRate(),speech.youtuber,engine);
             check();
+            if (voice.hima()) samples = ConversationTiming.finishClause(samples, voice.sampleRate());
             if (speech.youtuber) ConversationTiming.shapeDelivery(samples, s.emotion);
             PcmWave.write(journal.chunk(i),samples,voice.sampleRate());
           } else if (voice.tiny()) {
@@ -549,7 +550,8 @@ public final class StudioJobService extends Service {
     int lifted = 0, requested = 0;
     org.json.JSONArray controlAudit = new org.json.JSONArray();
     {
-      RenderCleanup.Cleaner enhancer = speech.synthesisCleanup
+      boolean cleanup = speech.synthesisCleanup && !voice.hima();
+      RenderCleanup.Cleaner enhancer = cleanup
           ? RenderCleanup.forVoice(plan.voice, cloned, cancelled) : null;
       List<File> controlled = new ArrayList<>();
       File controlledDir = new File(journal.directory, "delivery");
@@ -570,7 +572,7 @@ public final class StudioJobService extends Service {
                   question,
                   soft,
                   speech.youtuber && (voice.hima() || voice.syspin()) && renderSegments.get(i).performanceCue() ? renderSegments.get(i) : null,
-                  cancelled, speech.synthesisCleanup, voice.tiny() || cloned, enhancer);
+                  cancelled, cleanup, voice.tiny() || cloned, enhancer);
           if (question && applied.lifted) lifted++;
           controlAudit.put(
               new JSONObject()
@@ -590,7 +592,7 @@ public final class StudioJobService extends Service {
         PcmWave.mergeRaw(controlled, renderSegments, directedRaw, cancelled);
         mastered =
             StudioMastering.process(
-                directedRaw, master, cancelled, message -> status = message, false);
+                directedRaw, master, cancelled, message -> status = message, false, voice.hima());
         FileIntegrity.write(new File(journal.directory, "mastering.json"), mastered.json());
         output = master;
         seconds = mastered.frames / (double) StudioMastering.RATE;
@@ -613,7 +615,7 @@ public final class StudioJobService extends Service {
             .put("cloned", cloned)
             .put("base_voice", voice.id)
             .put("warmth_eq", false)
-            .put("speech_cleanup", speech.synthesisCleanup ? "speech-decay-v1" : "off")
+            .put("speech_cleanup", speech.synthesisCleanup && !voice.hima() ? "speech-decay-v1" : "off")
             .put("native_warmth_comparison", speech.warmthEq)
             .put("head_padding_ms", PcmWave.HEAD_PADDING_MS)
             .put("tail_padding_ms", PcmWave.TAIL_PADDING_MS)

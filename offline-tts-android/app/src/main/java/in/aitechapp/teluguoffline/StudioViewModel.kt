@@ -1071,7 +1071,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun spokenLine(text: String): String = if (englishVoice) text else currentSpeech().spoken(text)
+    fun spokenLine(text: String): String = if (englishVoice) SupertonicVoice.spokenText(text) else currentSpeech().spoken(text)
 
     fun speechPreview(): String = speechPreviewLines().joinToString(" ") { spokenLine(it.text) }
 

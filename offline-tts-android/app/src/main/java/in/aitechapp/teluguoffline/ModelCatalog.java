@@ -5,6 +5,13 @@ public final class ModelCatalog {
   public static final String REVISION = "cf910fb59f1d79ab3b625a63993a108751c6c25d";
   public static final long BYTES = 63516050L;
 
+  public enum EnglishPreset {
+    F1(0), M1(5);
+
+    final int bankIndex;
+    EnglishPreset(int bankIndex) { this.bankIndex = bankIndex; }
+  }
+
   public static final class Voice {
     public final String id, name, gender, originalSha, installedSha, legacySha;
 
@@ -25,14 +32,21 @@ public final class ModelCatalog {
       return id.startsWith("tiny-");
     }
 
-    public boolean english() { return id.equals("supertonic3-en-m1"); }
+    public EnglishPreset englishPreset() {
+      switch (id) {
+        case "supertonic3-en-m1": return EnglishPreset.M1;
+        case "supertonic3-en-f1": return EnglishPreset.F1;
+        default: return null;
+      }
+    }
+    public boolean english() { return englishPreset() != null; }
     public boolean hima() { return id.startsWith("hima-"); }
     public boolean fastPitch() { return id.startsWith("fastpitch-"); }
     public boolean syspin() { return id.startsWith("syspin-"); }
     public boolean alternative() { return english() || hima() || fastPitch() || syspin(); }
     public int sampleRate() { return english() ? 44100 : tiny() || hima() ? 24000 : 22050; }
     public String engine() {
-      if (english()) return "Supertonic 3 · English M1";
+      if (english()) return "Supertonic 3 · English " + englishPreset().name();
       if (syspin()) return "SYSPIN / Coqui VITS";
       if (hima()) return "Hima Nano INT8";
       if (fastPitch()) return "Indic-TTS / FastPitch + HiFi-GAN";
@@ -77,7 +91,8 @@ public final class ModelCatalog {
     new Voice("hima-pranay","Pranay","Male","","hima-pranay-8fd92e39"),
     new Voice("syspin-male","SYSPIN Male","Male","","022ffde2ceb933aa61230ab0bbeff9b23d0b91bc2493f483eed1fc14604338ed"),
     new Voice("syspin-female","SYSPIN Female","Female","","0ceb91c9f4628ba8766ba0b4e23eb63b238449f25c767f501351d0af708bea48"),
-    new Voice("supertonic3-en-m1","English Presenter","Male","","supertonic3-cca5a0e6-m1")
+    new Voice("supertonic3-en-m1","English Presenter Male","Male","","supertonic3-cca5a0e6-m1"),
+    new Voice("supertonic3-en-f1","English Presenter Female","Female","","supertonic3-cca5a0e6-f1")
   };
 
   public static int previewBase(String label, int selected) {

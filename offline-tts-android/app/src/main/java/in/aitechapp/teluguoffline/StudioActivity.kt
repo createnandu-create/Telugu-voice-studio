@@ -2082,7 +2082,7 @@ private fun ModelsScreen(vm: StudioViewModel, play: (File) -> Unit) {
                     }
                     var details by rememberSaveable(m.index) { mutableStateOf(false) }
                     Text(
-                        if (ModelCatalog.VOICES[m.index].english()) "145 MB · English · 44.1 kHz"
+                        if (ModelCatalog.VOICES[m.index].english()) "145 MB shared · Male + Female · 44.1 kHz"
                         else if (ModelCatalog.VOICES[m.index].hima()) "102 MB shared download · 24 kHz"
                         else if (ModelCatalog.VOICES[m.index].syspin()) "114 MB per voice · 22.05 kHz"
                         else if (ModelCatalog.VOICES[m.index].fastPitch()) "281 MB download · 137 MB installed · 22.05 kHz"
@@ -2096,7 +2096,7 @@ private fun ModelsScreen(vm: StudioViewModel, play: (File) -> Unit) {
                     }
                     if (details) {
                         Text(
-                            if (ModelCatalog.VOICES[m.index].english()) "Supertone · Supertonic 3 · M1 · Open RAIL-M. Supports <laugh>, <breath> and <sigh>."
+                            if (ModelCatalog.VOICES[m.index].english()) "Supertone · Supertonic 3 · ${ModelCatalog.VOICES[m.index].englishPreset()} · Open RAIL-M. Supports <laugh>, <breath> and <sigh>."
                             else if (ModelCatalog.VOICES[m.index].syspin()) "SYSPIN · SPIRE Lab, IISc. This download contains one narrator."
                             else if (ModelCatalog.VOICES[m.index].alternative()) "All speakers in this pack share one download."
                             else if (ModelCatalog.VOICES[m.index].tiny())

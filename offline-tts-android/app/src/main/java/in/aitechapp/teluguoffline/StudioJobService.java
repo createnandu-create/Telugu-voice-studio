@@ -401,7 +401,7 @@ public final class StudioJobService extends Service {
               File pack = new AlternativePack(store.root,voice).root;
               if(voice.fastPitch()) PackTopology.prepare(this,new File(pack,"fastpitch-pace.pb"),FastPitchVoice.TOPOLOGY_SHA);
               alternative = cloned && voice.hima() ? new HimaClonePack(this).voice(cloneDirectory,cancelled)
-                  : voice.english() ? new SupertonicVoice(pack, cancelled)
+                  : voice.english() ? new SupertonicVoice(pack, voice.englishPreset(), cancelled)
                   : voice.hima() ? new HimaVoice(pack,voice.name,cancelled)
                   : voice.syspin() ? new SyspinVoice(pack,cancelled)
                   : new FastPitchVoice(pack,voice.gender.equals("Male"),cancelled);

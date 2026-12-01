@@ -8,7 +8,7 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Supertonic 3 English M1, using the four pinned CPU inference graphs. */
+/** Supertonic 3 English presets, using the four pinned CPU inference graphs. */
 final class SupertonicVoice extends AlternativeVoice {
   static final int RATE = 44100;
   private static final int STEPS = 8;
@@ -16,7 +16,7 @@ final class SupertonicVoice extends AlternativeVoice {
   private final IntBuffer index;
   private final float[] ttl = new float[50 * 256], dp = new float[8 * 16];
 
-  SupertonicVoice(File dir, AtomicBoolean cancel) throws Exception {
+  SupertonicVoice(File dir, ModelCatalog.EnglishPreset preset, AtomicBoolean cancel) throws Exception {
     super(cancel);
     index = binary(dir, "unicode_indexer.bin").asIntBuffer();
     ByteBuffer styles = binary(dir, "voice.bin");
@@ -24,8 +24,8 @@ final class SupertonicVoice extends AlternativeVoice {
       if (styles.getLong() != expected) throw new IOException("Invalid Supertonic voice bank");
     FloatBuffer bank = styles.slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
     // F1–F5 then M1–M5, with all text embeddings followed by all duration embeddings.
-    bank.position(5 * ttl.length); bank.get(ttl);
-    bank.position(10 * ttl.length + 5 * dp.length); bank.get(dp);
+    bank.position(preset.bankIndex * ttl.length); bank.get(ttl);
+    bank.position(10 * ttl.length + preset.bankIndex * dp.length); bank.get(dp);
     try {
       duration = graph(dir, "duration_predictor");
       encoder = graph(dir, "text_encoder");
@@ -42,8 +42,12 @@ final class SupertonicVoice extends AlternativeVoice {
     return session(new File(dir, name + ".int8.onnx"), 4);
   }
 
+  static String spokenText(String text) {
+    return text.trim().replaceAll("(?<![\\p{L}\\p{N}])PC(?![\\p{L}\\p{N}])", "pee see");
+  }
+
   static String directedText(NarrationDirector.Segment s, boolean directed) {
-    String text = s.text.trim();
+    String text = spokenText(s.text);
     if (!directed || text.contains("<laugh>") || text.contains("<breath>") || text.contains("<sigh>")) return text;
     switch (s.emotion) {
       case PLAYFUL: return text + " <laugh>";

@@ -56,7 +56,8 @@ final class AlternativePack {
     if (!check && voice.english()) {
       revision = "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4";
       assets = SUPERTONIC;
-      root = new File(parent, voice.id + "-" + revision.substring(0,12));
+      // Reuse the original M1 installation, including any resumable downloads.
+      root = new File(parent, "supertonic3-en-m1" + "-" + revision.substring(0,12));
       url = "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/" + revision + "/";
       return;
     }

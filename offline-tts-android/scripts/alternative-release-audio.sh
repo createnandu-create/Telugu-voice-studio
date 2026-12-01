@@ -103,4 +103,4 @@ for name, size, digest in files:
     assert dest.stat().st_size == int(size) and hashlib.sha256(dest.read_bytes()).hexdigest() == digest, name
 PYTHON
 javac -encoding UTF-8 -sourcepath app/src/main/java -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" -d "$tmp/classes" ../tools/narration-audit/EnglishAudition.java
-java -Djava.library.path="$tmp" -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" in.aitechapp.teluguoffline.EnglishAudition "$tmp/english" "$out/English-Presenter.wav"
+java -Djava.library.path="$tmp" -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" in.aitechapp.teluguoffline.EnglishAudition "$tmp/english" "$out"

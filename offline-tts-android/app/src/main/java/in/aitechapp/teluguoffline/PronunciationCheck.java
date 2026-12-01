@@ -302,19 +302,30 @@ final class PronunciationCheck implements AutoCloseable {
     // The lexical preprocessor can omit terminal punctuation. Hima samples a
     // different latent trajectory for the punctuated spelling of the same clause.
     if (diction.equals(text) && !text.matches("(?s).*[.!?…]$")) diction += ".";
-    if (diction.equals(text) || original.length > hz * 30) return original;
+    if (original.length > hz * 30 || (diction.equals(text) && !text.contains("పీ సీ"))) return original;
     Take best = new Take(original, text, checker.recognize(original, hz));
-    try {
-      float[] pcm = synth.generate(diction, rate);
-      if (pcm.length >= hz / 5 && pcm.length <= hz * 30) {
-        Take alternate = new Take(pcm, text, checker.recognize(pcm, hz));
-        if (alternate.improvesOn(best)) best = alternate;
-      }
-    } catch (ConversationTiming.UnusableTake rejected) {
-      // Keep the complete reading when the alternate acoustic spelling fails.
+    if (!diction.equals(text)) best = checker.compareDiction(synth, text, diction, rate, hz, best);
+    if (best.missingPc && text.contains("పీ సీ")) {
+      String joined = text.replace("పీ సీ", "పీసి");
+      if (!joined.matches("(?s).*[.!?…]$")) joined += ".";
+      best = checker.compareDiction(synth, text, joined, rate, hz, best);
     }
     checker.reviewWord = "";
     return checker.finish(text, best);
+  }
+
+  private Take compareDiction(PhraseSynthesizer synth, String expected, String diction,
+                              float rate, int hz, Take best) throws Exception {
+    try {
+      float[] pcm = synth.generate(diction, rate);
+      if (pcm.length >= hz / 5 && pcm.length <= hz * 30) {
+        Take candidate = new Take(pcm, expected, recognize(pcm, hz));
+        if (candidate.improvesOn(best)) return candidate;
+      }
+    } catch (ConversationTiming.UnusableTake rejected) {
+      // An incomplete retry cannot replace the full reading.
+    }
+    return best;
   }
 
   public void close() throws OrtException {session.close();}

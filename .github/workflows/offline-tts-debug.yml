@@ -92,7 +92,7 @@ jobs:
           done
           cp docs/evaluation/v0811/Channel-Name-Comparison.zip docs/evaluation/v0812/English-Notation-Comparison.zip dist/
           unzip -p "$apk" in/aitechapp/teluguoffline/emotion-words.tsv | cmp - offline-tts-android/app/src/main/resources/in/aitechapp/teluguoffline/emotion-words.tsv
-          cp docs/evaluation/v0818/Srinivas-teaser.mp3 docs/evaluation/v0815/Srinivas-English-names.mp3 dist/
+          cp docs/evaluation/v0818/{Srinivas-teaser.mp3,OpenVoice-pronunciation-check.wav} docs/evaluation/v0815/Srinivas-English-names.mp3 dist/
           cp docs/evaluation/v0814/{Srinivas-presenter.mp3,Telugu-presenter-voices.zip} dist/
           git archive -o dist/TeluguVoiceStudio-v0.8.18-source.zip HEAD
 

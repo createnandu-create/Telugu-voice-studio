@@ -808,7 +808,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                                 enabled = !vm.busy,
                                 label = {
                                     Text(
-                                        if (vm.englishVoice) (if (vm.youtuber) "✓ Promo delivery" else "Promo delivery")
+                                        if (vm.englishVoice) (if (vm.youtuber) "✓ US promo" else "US promo")
                                         else if (vm.youtuber) "✓ Auto direction" else "Auto direction",
                                         maxLines = 1,
                                         fontSize = 11.sp,
@@ -2468,7 +2468,7 @@ private fun AudioIdentityPanel(file: File, selected: String) {
 @Composable
 private fun DeliveryPanel(vm: StudioViewModel) {
     if (vm.englishVoice) {
-        Text("Promo delivery shapes the opening hook, product reveal and call to action. Edit a line below to change its pace or pause.",
+        Text("High-energy US promo · a brisk opening, a clear product reveal and an emphatic close. Edit a line below to change its pace or pause.",
             style = MaterialTheme.typography.bodySmall, color = Muted)
         return
     }

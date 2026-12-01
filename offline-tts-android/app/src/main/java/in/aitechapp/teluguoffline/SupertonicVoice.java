@@ -43,13 +43,17 @@ final class SupertonicVoice extends AlternativeVoice {
   }
 
   static String spokenText(String text) {
-    return text.trim().replaceAll("(?<![\\p{L}\\p{N}])PC(?![\\p{L}\\p{N}])", "pee see");
+    return UsAdPronunciation.apply(text);
   }
 
   static String directedText(NarrationDirector.Segment s, boolean directed) {
     String text = spokenText(s.text);
     if (!directed || text.contains("<laugh>") || text.contains("<breath>") || text.contains("<sigh>")) return text;
     switch (s.emotion) {
+      // Cue the acoustic model at the reveal and CTA; preserve questions and author-supplied cues.
+      case WELCOME:
+      case CALL_TO_ACTION:
+        return text.endsWith(".") && !text.endsWith("...") ? text.substring(0, text.length() - 1) + "!" : text;
       case PLAYFUL: return text + " <laugh>";
       case EMPATHY: return "<sigh> " + text;
       default: return text;

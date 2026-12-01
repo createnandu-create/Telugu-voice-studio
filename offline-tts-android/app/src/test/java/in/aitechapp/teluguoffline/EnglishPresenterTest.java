@@ -23,6 +23,9 @@ public class EnglishPresenterTest {
     assertEquals(NarrationDirector.Emotion.MOTIVATING, plan.get(3).emotion);
     assertEquals(NarrationDirector.Emotion.QUESTION, plan.get(4).emotion);
     assertEquals(NarrationDirector.Emotion.CALL_TO_ACTION, plan.get(5).emotion);
+    assertEquals("Try it today!", SupertonicVoice.directedText(plan.get(5), true));
+    assertEquals("Try it today.", SupertonicVoice.directedText(plan.get(5), false));
+    assertTrue(plan.get(0).rate > 1);
     assertEquals("No laptop. No PC.", EnglishPromo.phrases(plan, true).get(0).text);
     assertEquals(6, EnglishPromo.phrases(EnglishPromo.plan(ad, false), false).size());
     var first = plan.get(0);
@@ -31,6 +34,9 @@ public class EnglishPresenterTest {
   }
 
   @Test public void acronymPronunciationPreservesOtherWords() {
+    assertEquals("Just nineteen dollars and ninety-nine cents.", SupertonicVoice.spokenText("Just $19.99."));
+    assertEquals("one cent and one dollar", SupertonicVoice.spokenText("$0.01 and $1"));
+    assertEquals("USB2 stays, you ess bee and four kay.", SupertonicVoice.spokenText("USB2 stays, USB and 4K."));
     assertEquals("No pee see. A piece of popcorn. MPC and PCI.", SupertonicVoice.spokenText("No PC. A piece of popcorn. MPC and PCI."));
   }
 

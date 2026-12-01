@@ -12,8 +12,8 @@ final class EnglishPromo {
   private static final Pattern CTA = Pattern.compile("^(?:download|try|get started|sign up|subscribe|shop|discover|visit|order|tap|open|join|book|start|make your|create your)\\b.*");
   private static final Pattern REVEAL = Pattern.compile("^(?:meet|introducing|now available|say hello to)\\b.*");
   private static final Pattern BENEFIT = Pattern.compile("^(?:now you can|so you can|turn your|all you need|all i have|that.s enough|built for|made for)\\b.*");
-  private static final float HOOK_RATE = .97f;
-  private static final int HOOK_BEAT = 135;
+  private static final float HOOK_RATE = 1.04f;
+  private static final int HOOK_BEAT = 105;
 
   static List<Segment> plan(String script, boolean promo) {
     List<Segment> base = NarrationDirector.planExact(script, NarrationDirector.Style.AUTO);
@@ -24,14 +24,14 @@ final class EnglishPromo {
       Segment next;
       if (!promo) next = line(s, NEUTRAL, 1, 220);
       else if (s.emotion == SERIOUS || s.emotion == EMPATHY || s.emotion == PLAYFUL || s.emotion == WRY) next = s;
-      else if (t.endsWith("?")) next = line(s, QUESTION, .98f, 245);
-      else if (CTA.matcher(t).matches()) next = line(s, CALL_TO_ACTION, .99f, 235);
-      else if (REVEAL.matcher(t).matches()) next = line(s, WELCOME, .96f, 250);
-      else if (BENEFIT.matcher(t).matches()) next = line(s, MOTIVATING, 1.045f, 175);
+      else if (t.endsWith("?")) next = line(s, QUESTION, 1.02f, 235);
+      else if (CTA.matcher(t).matches()) next = line(s, CALL_TO_ACTION, 1.045f, 190);
+      else if (REVEAL.matcher(t).matches()) next = line(s, WELCOME, 1.01f, 215);
+      else if (BENEFIT.matcher(t).matches()) next = line(s, MOTIVATING, 1.025f, 150);
       else if (s.emotion != NEUTRAL) next = s;
       else if (i == 0 || (i == 1 && pairedOpening(base.get(0).text, s.text)))
         next = line(s, HOOK, HOOK_RATE, HOOK_BEAT);
-      else next = line(s, NEUTRAL, 1.015f, 190);
+      else next = line(s, NEUTRAL, 1.035f, 165);
       directed.add(next);
     }
     return directed;

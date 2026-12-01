@@ -25,12 +25,14 @@ public final class ModelCatalog {
       return id.startsWith("tiny-");
     }
 
+    public boolean english() { return id.equals("supertonic3-en-m1"); }
     public boolean hima() { return id.startsWith("hima-"); }
     public boolean fastPitch() { return id.startsWith("fastpitch-"); }
     public boolean syspin() { return id.startsWith("syspin-"); }
-    public boolean alternative() { return hima() || fastPitch() || syspin(); }
-    public int sampleRate() { return tiny() || hima() ? 24000 : 22050; }
+    public boolean alternative() { return english() || hima() || fastPitch() || syspin(); }
+    public int sampleRate() { return english() ? 44100 : tiny() || hima() ? 24000 : 22050; }
     public String engine() {
+      if (english()) return "Supertonic 3 · English M1";
       if (syspin()) return "SYSPIN / Coqui VITS";
       if (hima()) return "Hima Nano INT8";
       if (fastPitch()) return "Indic-TTS / FastPitch + HiFi-GAN";
@@ -74,7 +76,8 @@ public final class ModelCatalog {
     new Voice("hima-karthik","Karthik","Male","","hima-karthik-8fd92e39"),
     new Voice("hima-pranay","Pranay","Male","","hima-pranay-8fd92e39"),
     new Voice("syspin-male","SYSPIN Male","Male","","022ffde2ceb933aa61230ab0bbeff9b23d0b91bc2493f483eed1fc14604338ed"),
-    new Voice("syspin-female","SYSPIN Female","Female","","0ceb91c9f4628ba8766ba0b4e23eb63b238449f25c767f501351d0af708bea48")
+    new Voice("syspin-female","SYSPIN Female","Female","","0ceb91c9f4628ba8766ba0b4e23eb63b238449f25c767f501351d0af708bea48"),
+    new Voice("supertonic3-en-m1","English Presenter","Male","","supertonic3-cca5a0e6-m1")
   };
 
   public static int previewBase(String label, int selected) {

@@ -46,7 +46,7 @@ public final class PcmWave {
     try (RandomAccessFile f = new RandomAccessFile(file, "r")) {
       f.seek(24);
       int rate = (int) readLe(f, 4);
-      if (rate != 22050 && rate != 24000) throw new IOException("Unsupported native WAV rate.");
+      if (rate != 22050 && rate != 24000 && rate != 44100) throw new IOException("Unsupported native WAV rate.");
       return rate;
     }
   }
@@ -75,7 +75,7 @@ public final class PcmWave {
   }
 
   public static void write(File file, float[] samples, int sampleRate) throws IOException {
-    if ((sampleRate != RATE && sampleRate != 24000) || samples.length == 0)
+    if ((sampleRate != RATE && sampleRate != 24000 && sampleRate != 44100) || samples.length == 0)
       throw new IOException("Voice produced no supported audio.");
     File part = new File(file.getPath() + ".part");
     try (RandomAccessFile out = new RandomAccessFile(part, "rw")) {

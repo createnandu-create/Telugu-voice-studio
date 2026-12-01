@@ -85,3 +85,22 @@ java -Djava.library.path="$tmp" -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" in
 javac -encoding UTF-8 -sourcepath app/src/main/java -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" -d "$tmp/classes" ../tools/narration-audit/ScriptCoverageAudio.java
 java -Djava.library.path="$tmp" -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" in.aitechapp.teluguoffline.ScriptCoverageAudio "$tmp" "$assets" "$tmp/script-check"
 (cd "$tmp/script-check" && zip -q "$out/Srinivas-script-check.zip" *.wav script-and-recognition.txt)
+
+# Exercise the English voice with the same pinned pack, CPU engine and mastering used by Studio.
+mkdir -p "$tmp/english"
+python3 - "$tmp/english" <<'PYTHON'
+import hashlib, pathlib, re, subprocess, sys
+source = pathlib.Path("app/src/main/java/in/aitechapp/teluguoffline/AlternativePack.java").read_text()
+pack = source.split("Asset[] SUPERTONIC = {", 1)[1].split("};", 1)[0]
+config = source.split("if (!check && voice.english()) {", 1)[1].split("return;", 1)[0]
+revision = re.search(r'revision = "([a-f0-9]{40})"', config)[1]
+base = re.search(r'url = "(https://[^"]+/resolve/)"', config)[1]
+files = re.findall(r'new Asset\("([^"]+)", (\d+)L, "([a-f0-9]{64})"\)', pack)
+assert len(files) == 6
+for name, size, digest in files:
+    dest = pathlib.Path(sys.argv[1], name)
+    subprocess.run(["curl", "-fsSL", "--retry", "3", base + revision + "/" + name, "-o", str(dest)], check=True)
+    assert dest.stat().st_size == int(size) and hashlib.sha256(dest.read_bytes()).hexdigest() == digest, name
+PYTHON
+javac -encoding UTF-8 -sourcepath app/src/main/java -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" -d "$tmp/classes" ../tools/narration-audit/EnglishAudition.java
+java -Djava.library.path="$tmp" -cp "$tmp/classes:$tmp/ort.jar:$tmp/json.jar" in.aitechapp.teluguoffline.EnglishAudition "$tmp/english" "$out/English-Presenter.wav"

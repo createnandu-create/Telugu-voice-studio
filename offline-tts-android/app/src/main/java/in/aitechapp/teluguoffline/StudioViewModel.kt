@@ -78,7 +78,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     var checkerReady by mutableStateOf(false)
     var renderingFolder by mutableStateOf<File?>(null)
     var himaCloneReady by mutableStateOf(false)
-    fun clonePackReady(base: Int) = if (ModelCatalog.VOICES[base].hima()) himaCloneReady else cloneModelReady
+    val englishVoice get() = ModelCatalog.VOICES[voice].english()
+    fun clonePackReady(base: Int) = !ModelCatalog.VOICES[base].english() && if (ModelCatalog.VOICES[base].hima()) himaCloneReady else cloneModelReady
     var cloneModelReady by mutableStateOf(false)
     var activeClone by mutableStateOf("")
     var referenceStatus by mutableStateOf("")
@@ -318,7 +319,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun direct() {
         if (script.isBlank()) {
-            notice = "Paste your Telugu script first."
+            notice = "Paste your script first."
             return
         }
         if (plannedScript != script || plan.isEmpty()) {
@@ -403,6 +404,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (script.length > 60000) {
             notice =
                 "Split this script into parts under 60,000 characters. Your text has been kept."
+            return
+        }
+        if (voices.any { ModelCatalog.VOICES[it.first].english() } &&
+            script.codePoints().anyMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) != Character.UnicodeScript.LATIN }) {
+            notice = "English Presenter reads English scripts. Select a Telugu voice for this script."
             return
         }
         direct()
@@ -663,7 +669,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (busy || recording) return
         clearActiveAudio()
         selectNarrator(index, "", false)
-        renderCheck("నమస్కారం. మీ కథను స్పష్టంగా వినిపిద్దాం.")
+        renderCheck(if (englishVoice) "Guess what! My smart speaker finally learned a joke. Just kidding! <laugh>" else "నమస్కారం. మీ కథను స్పష్టంగా వినిపిద్దాం.")
         val previewRevision = workspaceRevision
         viewModelScope.launch {
             var started = false
@@ -1065,7 +1071,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun spokenLine(text: String): String = currentSpeech().spoken(text)
+    fun spokenLine(text: String): String = if (englishVoice) text else currentSpeech().spoken(text)
 
     fun speechPreview(): String = speechPreviewLines().joinToString(" ") { spokenLine(it.text) }
 

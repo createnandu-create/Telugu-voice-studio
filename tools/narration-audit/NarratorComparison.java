@@ -24,6 +24,7 @@ public final class NarratorComparison {
     plan.removeIf(segment -> PronunciationLexicon.apply(segment.text,Map.of(),false,true).isBlank());
     for(int i=4;i<ModelCatalog.VOICES.length;i++) {
       ModelCatalog.Voice voice=ModelCatalog.VOICES[i];
+      if (voice.english()) continue; // This audition uses Telugu text.
       if(technical && !(voice.name.equals("Srinivas") || voice.name.equals("Karthik") || voice.id.equals("fastpitch-male"))) continue;
       if(fullScript && i!=4 && i!=5 && !voice.name.equals("Karthik")) continue;
       List<File> pieces=new ArrayList<>();

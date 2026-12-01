@@ -28,6 +28,7 @@ public final class AlternativeReleaseAudio {
     float[] reference = null;
     for (int i = 4; i < ModelCatalog.VOICES.length; i++) {
       ModelCatalog.Voice profile = ModelCatalog.VOICES[i];
+      if (profile.english()) continue; // This audition uses Telugu text.
       try (AlternativeVoice voice = profile.hima()
           ? new HimaVoice(shared, profile.name, CANCEL)
           : profile.syspin() ? new SyspinVoice(new File(root, profile.id), CANCEL)

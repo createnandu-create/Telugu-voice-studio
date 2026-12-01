@@ -568,7 +568,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                PageTitle(titles[vm.step], "Telugu narration, made locally.")
+                PageTitle(titles[vm.step], if (vm.englishVoice) "English narration, made locally." else "Telugu narration, made locally.")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Script", "Voice", "Direction", "Audio").forEachIndexed { i, s ->
                         Column(Modifier.weight(1f)) {
@@ -596,7 +596,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SectionLabel("SCRIPT EDITOR")
                             Spacer(Modifier.weight(1f))
-                            StatusPill("TELUGU", Paper)
+                            StatusPill(if (vm.englishVoice) "ENGLISH" else "TELUGU", Paper)
                         }
                         OutlinedTextField(
                             value = vm.script,
@@ -604,13 +604,15 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 6,
                             maxLines = 15,
-                            placeholder = { Text("Paste your full Telugu script…") },
+                            placeholder = { Text("Paste your narration script…") },
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Line),
                         )
                         OutlinedButton(
                             onClick = {
-                                val prompt = scriptWritingPrompt(vm.script)
+                                val prompt = if (vm.englishVoice)
+                                    "Write an engaging spoken English YouTube script about ${vm.script.ifBlank { "[YOUR TOPIC]" }}. Preserve the facts. Use setup and punchline for humor, and use <laugh>, <breath> or <sigh> sparingly as performance cues."
+                                else scriptWritingPrompt(vm.script)
                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Telugu narration prompt", prompt))
                                 vm.notice = "AI Script Prompt copied! Paste in Gemini/ChatGPT for best narration."
                             },
@@ -735,6 +737,10 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                     }
                 }
                 item {
+                    if (vm.englishVoice) {
+                        Text("For a punchline, type <laugh>. For a pause or a sigh, use <breath> or <sigh>.", fontSize = 13.sp)
+                        return@item
+                    }
                     var showTests by rememberSaveable { mutableStateOf(false) }
                     TextButton(onClick = { showTests = !showTests }) {
                         Text(if (showTests) "Hide pronunciation tests" else "Pronunciation tests")
@@ -1455,7 +1461,7 @@ private fun VoicesScreen(
                         TextButton(
                             onClick = {
                                 if (cloneBases.isNotEmpty()) {
-                                    val preferred = if (p.cloneReady) p.cloneBase else ModelCatalog.previewBase(p.label, vm.voice)
+                                    val preferred = if (p.cloneReady) p.cloneBase else if (vm.englishVoice) cloneBases.first().index else ModelCatalog.previewBase(p.label, vm.voice)
                                     previewBase = cloneBases.firstOrNull { it.index == preferred }?.index ?: cloneBases.first().index
                                     choosingBase = false
                                     create = true
@@ -2012,7 +2018,7 @@ private fun ModelsScreen(vm: StudioViewModel, play: (File) -> Unit) {
             Panel {
                 Text("Offline pronunciation check", style = MaterialTheme.typography.titleMedium)
                 Text(if (vm.checkerReady) "Ready · checks each phrase against the script and retries unclear speech."
-                     else "Optional Telugu speech recognition for all narrators. Downloads 281 MB once and keeps 197 MB.", color = Muted)
+                     else "Optional Telugu speech recognition for Telugu narrators. Downloads 281 MB once and keeps 197 MB.", color = Muted)
                 if (vm.checkerReady) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Check generated speech", modifier = Modifier.weight(1f))
@@ -2052,7 +2058,7 @@ private fun ModelsScreen(vm: StudioViewModel, play: (File) -> Unit) {
                             "Piper: 63.5 MB per voice. Indic Tiny: 91 MB shared male/female pack.",
                             color = Muted,
                         )
-                        Primary("Browse Telugu voices") { category = "All voices" }
+                        Primary("Browse voices") { category = "All voices" }
                     }
                 }
             items(shown, key = { it.index }) { m ->
@@ -2076,7 +2082,8 @@ private fun ModelsScreen(vm: StudioViewModel, play: (File) -> Unit) {
                     }
                     var details by rememberSaveable(m.index) { mutableStateOf(false) }
                     Text(
-                        if (ModelCatalog.VOICES[m.index].hima()) "102 MB shared download · 24 kHz"
+                        if (ModelCatalog.VOICES[m.index].english()) "145 MB · English · 44.1 kHz"
+                        else if (ModelCatalog.VOICES[m.index].hima()) "102 MB shared download · 24 kHz"
                         else if (ModelCatalog.VOICES[m.index].syspin()) "114 MB per voice · 22.05 kHz"
                         else if (ModelCatalog.VOICES[m.index].fastPitch()) "281 MB download · 137 MB installed · 22.05 kHz"
                         else if (ModelCatalog.VOICES[m.index].tiny()) "91 MB shared pack · 24 kHz"
@@ -2089,7 +2096,8 @@ private fun ModelsScreen(vm: StudioViewModel, play: (File) -> Unit) {
                     }
                     if (details) {
                         Text(
-                            if (ModelCatalog.VOICES[m.index].syspin()) "SYSPIN · SPIRE Lab, IISc. This download contains one narrator."
+                            if (ModelCatalog.VOICES[m.index].english()) "Supertone · Supertonic 3 · M1 · Open RAIL-M. Supports <laugh>, <breath> and <sigh>."
+                            else if (ModelCatalog.VOICES[m.index].syspin()) "SYSPIN · SPIRE Lab, IISc. This download contains one narrator."
                             else if (ModelCatalog.VOICES[m.index].alternative()) "All speakers in this pack share one download."
                             else if (ModelCatalog.VOICES[m.index].tiny())
                                 "Indic Tiny Telugu · experimental\n91 MB shared pack · 24 kHz · CC BY 4.0 + MIT\nRevision ${TinyModelStore.REVISION.take(12)}\nTelugu script only. Android phone validation pending."
@@ -2097,6 +2105,20 @@ private fun ModelsScreen(vm: StudioViewModel, play: (File) -> Unit) {
                                 "ID: te_IN-${ModelCatalog.VOICES[m.index].id}-medium\n63.5 MB · 22.05 kHz · CC BY 4.0\nStart-token repair v1 · Revision ${ModelCatalog.REVISION.take(12)}\nUpgraded installs keep a 63.5 MB backup.",
                             fontSize = 12.sp,
                             color = Muted,
+                        )
+                    }
+                    if (details && ModelCatalog.VOICES[m.index].english()) {
+                        val context = LocalContext.current
+                        var showLicense by remember { mutableStateOf(false) }
+                        TextButton(onClick = { showLicense = true }) { Text("Model license") }
+                        if (showLicense) AlertDialog(
+                            onDismissRequest = { showLicense = false },
+                            title = { Text("Supertonic model license") },
+                            text = {
+                                val license = remember { context.assets.open("supertonic-license.txt").bufferedReader().use { it.readText() } }
+                                Text(license, Modifier.verticalScroll(rememberScrollState()))
+                            },
+                            confirmButton = { TextButton(onClick = { showLicense = false }) { Text("Close") } },
                         )
                     }
                     if (vm.verifying == m.index)

@@ -173,6 +173,14 @@ public final class NarrationDirector {
 
   private static Emotion choose(String s, Style style, boolean opening) {
     String t = s.toLowerCase(Locale.ROOT);
+    if (has(t, "on a serious note", "safety warning", "be careful", "this is important")) return Emotion.SERIOUS;
+    if (has(t, "just kidding", "here's a joke", "here’s a joke", "punchline", "<laugh>")) return Emotion.PLAYFUL;
+    if (has(t, "yeah, right", "so much for", "what could possibly go wrong")) return Emotion.WRY;
+    if (has(t, "sorry to hear", "breaks my heart", "<sigh>")) return Emotion.EMPATHY;
+    if (has(t, "but then", "nobody expected", "wait for it")) return Emotion.SUSPENSE;
+    if (has(t, "guess what", "no way!", "what a surprise")) return Emotion.SURPRISE;
+    if (has(t, "we did it", "that's amazing", "that’s amazing")) return Emotion.EXCITED;
+    if (opening && has(t, "imagine this", "what if", "picture this")) return Emotion.HOOK;
     if (has(
         t,
         "[serious]",

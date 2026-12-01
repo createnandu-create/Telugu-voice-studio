@@ -15,6 +15,14 @@ final class AlternativePack {
     }
   }
   static final String HIMA_REV="8fd92e3956163815892f6adcf7e3aae91e70272b", INDIC_REV="78f9e2ce6fc3a508e4d68a67146579adfd7add42";
+  private static final Asset[] SUPERTONIC = {
+    new Asset("duration_predictor.int8.onnx", 3700147L, "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"),
+    new Asset("text_encoder.int8.onnx", 36416150L, "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"),
+    new Asset("unicode_indexer.bin", 262144L, "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30"),
+    new Asset("vector_estimator.int8.onnx", 78400833L, "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd"),
+    new Asset("vocoder.int8.onnx", 25991073L, "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152"),
+    new Asset("voice.bin", 517168L, "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8")
+  };
   private static final Asset[] HIMA = {
     new Asset("onnx/voices/step_int8.onnx",48565039L,"a2d0dbbac3cd39f86d7b3125c405418a02d0cf1132b9e3cf64546ca4f3487f22"),
     new Asset("onnx/voices/frame_int8.onnx",11622260L,"d0b5158a3740427aa406ab2cc1691a15c29dbc9318020fcbfe650dfa71b476f3"),
@@ -44,7 +52,14 @@ final class AlternativePack {
 
   private AlternativePack(File parent, ModelCatalog.Voice voice, boolean check) {
     boolean hima = !check && voice.hima();
-    direct = hima || (!check && voice.syspin());
+    direct = hima || (!check && (voice.syspin() || voice.english()));
+    if (!check && voice.english()) {
+      revision = "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4";
+      assets = SUPERTONIC;
+      root = new File(parent, voice.id + "-" + revision.substring(0,12));
+      url = "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/" + revision + "/";
+      return;
+    }
     if (!check && voice.syspin()) {
       boolean male = voice.gender.equals("Male");
       revision = male ? "6650e4cb5e553e80af13e5b079ffaf86c30ac19b" : "24682cdcc245b8930f177cc57108baca7103e0fb";

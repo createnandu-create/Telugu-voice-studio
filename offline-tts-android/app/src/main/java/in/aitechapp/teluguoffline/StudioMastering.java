@@ -352,7 +352,7 @@ public final class StudioMastering {
       boolean warmth, boolean hima) throws IOException {
     int channels = hima ? 1 : 2;
     int sourceRate = PcmWave.sampleRate(raw);
-    if (sourceRate != 22050 && sourceRate != 24000)
+    if (sourceRate != 22050 && sourceRate != 24000 && sourceRate != RATE)
       throw new IOException("Unsupported native synthesis rate: " + sourceRate);
     long samples = PcmWave.validate(raw) / 2;
     long frames = Math.round(samples * (double) RATE / sourceRate);
@@ -386,7 +386,8 @@ public final class StudioMastering {
         for (long n = 0; n < frames; n++) {
           if ((n & 4095) == 0) check(cancel);
           double v;
-          if (sourceRate == 22050) v = sinc(input, n / 2, n % 2 == 0 ? 0 : 2);
+          if (sourceRate == RATE) v = input.get(n);
+          else if (sourceRate == 22050) v = sinc(input, n / 2, n % 2 == 0 ? 0 : 2);
           else {
             long pos = n * 80;
             int phase = (int) (pos % 147);

@@ -300,7 +300,7 @@ public final class StudioJobService extends Service {
         throw new IOException("Install OpenVoice before generating a cloned voice");
     }
     List<NarrationDirector.Segment> renderSegments =
-        speech.renderSegments(plan.segments);
+        voice.english() ? plan.segments : speech.renderSegments(plan.segments);
     if (voice.tiny() || voice.hima()) {
       List<NarrationDirector.Segment> adjusted = new java.util.ArrayList<>();
       for (NarrationDirector.Segment segment : renderSegments) {
@@ -315,7 +315,7 @@ public final class StudioJobService extends Service {
     boolean soft = voice.tiny() && speech.femaleSoftening && voice.gender.equals("Female");
     boolean waveformQuestions = speech.questionLift;
     AlternativePack checkerPack=AlternativePack.pronunciation(store.root);
-    boolean checkWords=getSharedPreferences("StudioActivity", 0).getBoolean("verifyWords", true) && checkerPack.ready();
+    boolean checkWords=!voice.english() && getSharedPreferences("StudioActivity", 0).getBoolean("verifyWords", true) && checkerPack.ready();
     StringBuilder spokenIdentity =
         new StringBuilder((voice.hima() ? "hima-diction-v087/" : "delivery-v085-acoustic/"))
             .append("studio-v0818/").append(speech.synthesisCleanup).append('/').append(checkWords).append("/").append(plan.cloneProfile).append("/").append(voice.id).append("/").append(speech.warmthEq).append("/").append(speech.youtuber)
@@ -335,7 +335,7 @@ public final class StudioJobService extends Service {
     org.json.JSONArray inputAudit = new org.json.JSONArray();
     List<String> inputs = new java.util.ArrayList<>(renderSegments.size());
     for (NarrationDirector.Segment segment : renderSegments) {
-      String spoken = speech.spoken(segment.text);
+      String spoken = voice.english() ? SupertonicVoice.directedText(segment, speech.youtuber) : speech.spoken(segment.text);
       if (voice.hima()) spoken = HimaVoice.spokenForm(spoken);
       if (voice.tiny()) TinyVoice.tokens(spoken);
       inputs.add(spoken);
@@ -401,15 +401,17 @@ public final class StudioJobService extends Service {
               File pack = new AlternativePack(store.root,voice).root;
               if(voice.fastPitch()) PackTopology.prepare(this,new File(pack,"fastpitch-pace.pb"),FastPitchVoice.TOPOLOGY_SHA);
               alternative = cloned && voice.hima() ? new HimaClonePack(this).voice(cloneDirectory,cancelled)
+                  : voice.english() ? new SupertonicVoice(pack, cancelled)
                   : voice.hima() ? new HimaVoice(pack,voice.name,cancelled)
                   : voice.syspin() ? new SyspinVoice(pack,cancelled)
                   : new FastPitchVoice(pack,voice.gender.equals("Male"),cancelled);
             }
             AlternativeVoice engine = alternative;
             String spoken = inputs.get(i);
-            float[] samples = PronunciationCheck.renderNamed(checker,spoken,s.rate,voice.sampleRate(),speech.youtuber,engine);
+            float[] samples = voice.english() ? engine.render(spoken, s.rate)
+                : PronunciationCheck.renderNamed(checker,spoken,s.rate,voice.sampleRate(),speech.youtuber,engine);
             check();
-            if (speech.youtuber) ConversationTiming.shapeDelivery(samples, s.emotion);
+            if (speech.youtuber && !voice.english()) ConversationTiming.shapeDelivery(samples, s.emotion);
             PcmWave.write(journal.chunk(i),samples,voice.sampleRate());
           } else if (voice.tiny()) {
             if (tiny == null) tiny = new TinyVoice(new TinyModelStore(store.root).root, cancelled);
@@ -555,7 +557,12 @@ public final class StudioJobService extends Service {
     }
     int lifted = 0, requested = 0;
     org.json.JSONArray controlAudit = new org.json.JSONArray();
-    {
+    if (voice.english()) {
+      mastered = StudioMastering.process(output, master, cancelled, message -> status = message, false);
+      FileIntegrity.write(new File(journal.directory, "mastering.json"), mastered.json());
+      output = master;
+      seconds = mastered.frames / (double) StudioMastering.RATE;
+    } else {
       boolean cleanup = speech.synthesisCleanup && !voice.hima();
       RenderCleanup.Cleaner enhancer = cleanup
           ? RenderCleanup.forVoice(plan.voice, cloned, cancelled) : null;
@@ -621,7 +628,7 @@ public final class StudioJobService extends Service {
             .put("cloned", cloned)
             .put("base_voice", voice.id)
             .put("warmth_eq", false)
-            .put("speech_cleanup", speech.synthesisCleanup && !voice.hima() ? "speech-decay-v1" : "off")
+            .put("speech_cleanup", speech.synthesisCleanup && !voice.hima() && !voice.english() ? "speech-decay-v1" : "off")
             .put("native_warmth_comparison", speech.warmthEq)
             .put("head_padding_ms", PcmWave.HEAD_PADDING_MS)
             .put("tail_padding_ms", PcmWave.TAIL_PADDING_MS)

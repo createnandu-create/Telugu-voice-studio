@@ -318,7 +318,7 @@ public final class StudioJobService extends Service {
     boolean checkWords=getSharedPreferences("StudioActivity", 0).getBoolean("verifyWords", true) && checkerPack.ready();
     StringBuilder spokenIdentity =
         new StringBuilder((voice.hima() ? "hima-diction-v087/" : "delivery-v085-acoustic/"))
-            .append("studio-v0817/").append(speech.synthesisCleanup).append('/').append(checkWords).append("/").append(plan.cloneProfile).append("/").append(voice.id).append("/").append(speech.warmthEq).append("/").append(speech.youtuber)
+            .append("studio-v0818/").append(speech.synthesisCleanup).append('/').append(checkWords).append("/").append(plan.cloneProfile).append("/").append(voice.id).append("/").append(speech.warmthEq).append("/").append(speech.youtuber)
             .append(speech.durationGuard)
             .append(speech.questionLift)
             .append('/')
@@ -409,7 +409,6 @@ public final class StudioJobService extends Service {
             String spoken = inputs.get(i);
             float[] samples = PronunciationCheck.renderNamed(checker,spoken,s.rate,voice.sampleRate(),speech.youtuber,engine);
             check();
-            if (voice.hima()) samples = ConversationTiming.finishClause(samples, voice.sampleRate());
             if (speech.youtuber) ConversationTiming.shapeDelivery(samples, s.emotion);
             PcmWave.write(journal.chunk(i),samples,voice.sampleRate());
           } else if (voice.tiny()) {
@@ -494,7 +493,8 @@ public final class StudioJobService extends Service {
       converted.mkdirs();
       List<File> convertedChunks = new ArrayList<>();
       OpenVoiceModelStore pack = new OpenVoiceModelStore(getFilesDir());
-      try (OpenVoiceEngine engine = new OpenVoiceEngine(pack.root, cancelled)) {
+      try (OpenVoiceEngine engine = new OpenVoiceEngine(pack.root, cancelled);
+           PronunciationCheck checker = checkWords ? new PronunciationCheck(checkerPack.root, cancelled) : null) {
         float[] target = OpenVoiceEngine.loadEmbedding(new File(cloneDirectory, "tone256.bin"));
         File reference = CloneProfiles.baseReference(this, plan.voice);
         float[] source =
@@ -507,19 +507,25 @@ public final class StudioJobService extends Service {
               receipt.isFile()
                   && file.isFile()
                   && FileIntegrity.matches(file, FileIntegrity.read(receipt));
+          File review = new File(converted, i + "-review.txt");
           if (!ready) {
-            float[] pcm =
-                engine.convert(
-                    OpenVoiceEngine.read(chunks.get(i)),
-                    PcmWave.sampleRate(chunks.get(i)),
-                    source,
-                    target);
+            float[] baseAudio = OpenVoiceEngine.read(chunks.get(i));
+            int rate = PcmWave.sampleRate(chunks.get(i));
+            float[] pcm = engine.convert(baseAudio, rate, source, target);
+            if (checker != null) {
+              pcm = checker.checkConversion(inputs.get(i), pcm,
+                  () -> engine.convert(baseAudio, rate, engine.embedding(baseAudio, rate), target));
+              if (checker.reviewWord.isEmpty()) java.nio.file.Files.deleteIfExists(review.toPath());
+              else FileIntegrity.write(review, checker.reviewWord);
+            }
             PcmWave.write(file, pcm, 22050);
             FileIntegrity.write(receipt, FileIntegrity.sha256(file));
           }
           PcmWave.validate(file);
           if (PcmWave.sampleRate(file) != 22050)
             throw new IOException("Converted voice has an invalid sample rate");
+          if (review.isFile())
+            reviewLines.add("Clone phrase " + (i + 1) + " · " + FileIntegrity.read(review));
           convertedChunks.add(file);
         }
       }

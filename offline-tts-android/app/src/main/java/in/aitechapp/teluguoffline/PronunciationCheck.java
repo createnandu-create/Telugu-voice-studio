@@ -122,6 +122,7 @@ final class PronunciationCheck implements AutoCloseable {
     final float[] pcm;
     final WordCoverage coverage;
     final boolean missingBrand;
+    final boolean missingPc;
     final double loss;
     final boolean extraHum;
 
@@ -130,8 +131,10 @@ final class PronunciationCheck implements AutoCloseable {
       coverage = WordCoverage.compare(text, heard);
       String target = letters(text);
       missingBrand = target.contains("ఏఐటెక్") && !hasFullBrand(heard);
+      missingPc = text.matches("(?s).*(?<![\\p{L}\\p{M}])పీ\\s*సీ(?![\\p{L}\\p{M}]).*")
+          && !letters(heard).matches(".*ప[ీి]స[ీి].*");
       extraHum = TRAILING_HUM.matcher(heard).find() && !TRAILING_HUM.matcher(text).find();
-      double penalty = (missingBrand ? .45 : 0) + (extraHum ? .40 : 0);
+      double penalty = (missingPc ? .40 : 0) + (missingBrand ? .45 : 0) + (extraHum ? .40 : 0);
       if (target.contains("వాట్ఏపర్ఫెక్ట్") && !letters(heard).contains("వాట్ఏ")) penalty += .25;
       loss = coverage.characterError + .28 * Math.min(3, coverage.missing) + penalty;
     }
@@ -152,7 +155,7 @@ final class PronunciationCheck implements AutoCloseable {
       return original;
     }
     Take best = new Take(original, text, checker.recognize(original, hz));
-    boolean sensitive = best.missingBrand || letters(text).contains("వాట్ఏపర్ఫెక్ట్");
+    boolean sensitive = best.missingPc || best.missingBrand || letters(text).contains("వాట్ఏపర్ఫెక్ట్");
     float[] rates = sensitive ? new float[]{1.02f, rate*.95f, rate*1.04f, 1f} : new float[]{rate*.97f, rate*1.03f};
     for (float nextRate : rates) {
       if (best.loss < .22) break;
@@ -224,6 +227,25 @@ final class PronunciationCheck implements AutoCloseable {
     return checker.finish(text, best);
   }
 
+  // Check the actual converted voice. A retry recalibrates only the source embedding.
+  float[] checkConversion(String text, float[] converted,
+                          java.util.concurrent.Callable<float[]> recalibrated) throws Exception {
+    reviewWord = "";
+    int hz = 22050;
+    if (converted.length > hz * 30 || converted.length < hz / 5) {
+      reviewWord = text;
+      return converted;
+    }
+    Take selected = new Take(converted, text, recognize(converted, hz));
+    if (selected.loss >= .30 && converted.length >= hz) {
+      OfflineDenoiser.check(cancel);
+      float[] retry = recalibrated.call();
+      Take candidate = new Take(retry, text, recognize(retry, hz));
+      if (candidate.improvesOn(selected)) selected = candidate;
+    }
+    return finish(text, selected);
+  }
+
   private float[] finish(String text, Take selected) {
     int first = selected.coverage.firstMissingOffset;
     if (first >= 0) {
@@ -232,6 +254,7 @@ final class PronunciationCheck implements AutoCloseable {
       while (end < normalized.length() && !Character.isWhitespace(normalized.charAt(end))) end++;
       reviewWord = normalized.substring(first, end);
     } else if (selected.missingBrand) reviewWord = "AiTechApp";
+    else if (selected.missingPc) reviewWord = "పీసీ";
     else if (selected.coverage.characterError >= .30) reviewWord = text;
     return selected.pcm;
   }
@@ -269,14 +292,20 @@ final class PronunciationCheck implements AutoCloseable {
 
   static float[] renderNamed(PronunciationCheck checker, String text, float rate, int hz,
                              boolean directed, AlternativeVoice voice) throws Exception {
-    float[] original = render(checker, text, rate, hz, directed, voice::render);
+    PhraseSynthesizer synth = voice instanceof HimaVoice
+        ? (phrase, speed) -> ConversationTiming.finishClause(voice.render(phrase, speed), hz)
+        : voice::render;
+    float[] original = render(checker, text, rate, hz, directed, synth);
     if (checker == null || checker.reviewWord.isEmpty() || !(voice instanceof HimaVoice)) return original;
     String diction = text.replace("థంబ్నెయిల్","థంబ్ నెయిల్").replace("థంబ్నైల్","థంబ్ నైల్")
         .replace("టైటిల్","టైటల్").replace("పిక్సెల్ ల్యాబ్","పిక్సెల్ లాబ్");
+    // The lexical preprocessor can omit terminal punctuation. Hima samples a
+    // different latent trajectory for the punctuated spelling of the same clause.
+    if (diction.equals(text) && !text.matches("(?s).*[.!?…]$")) diction += ".";
     if (diction.equals(text) || original.length > hz * 30) return original;
     Take best = new Take(original, text, checker.recognize(original, hz));
     try {
-      float[] pcm = voice.render(diction, rate);
+      float[] pcm = synth.generate(diction, rate);
       if (pcm.length >= hz / 5 && pcm.length <= hz * 30) {
         Take alternate = new Take(pcm, text, checker.recognize(pcm, hz));
         if (alternate.improvesOn(best)) best = alternate;

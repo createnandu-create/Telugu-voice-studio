@@ -108,6 +108,8 @@ final class HimaVoice extends AlternativeVoice {
     // Telugu shaping controls render a glyph correctly in the editor, but the
     // acoustic tokenizer may fall back to UTF-8 bytes for them.
     return text.replace("‌","").replace("‍","")
+        .replace("ల్యాప్టాప్","ల్యాప్ టాప్").replace("లాప్టాప్","లాప్ టాప్")
+        .replaceAll("(?<![\\p{L}\\p{M}])పీసీ", "పీ సీ")
         .replace("సబ్స్క్రైబ్","సబ్ స్క్రైబ్").replace("ఆఫ్లైన్","ఆఫ్ లైన్")
         .replace("ఎక్స్పోర్ట్","ఎక్స్ పోర్ట్").replace("ఎక్స్ప్లనేషన్","ఎక్స్ ప్లనేషన్");
   }

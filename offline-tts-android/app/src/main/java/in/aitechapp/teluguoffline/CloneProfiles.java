@@ -93,7 +93,7 @@ public final class CloneProfiles {
       progress.update("Creating voice · generating local preview…");
       float[] preview = engine.convert(pcm, rate, sourceTone, tone);
       File raw = new File(folder, "raw-preview.wav");
-      PcmWave.write(raw, RenderCleanup.apply(preview, 22050, true, cancel), 22050);
+      PcmWave.write(raw, preview, 22050);
       PcmWave.merge(
           List.of(raw),
           List.of(

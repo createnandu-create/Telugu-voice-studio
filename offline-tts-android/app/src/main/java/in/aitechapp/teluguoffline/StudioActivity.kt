@@ -1376,6 +1376,10 @@ private fun VoicesScreen(
                     var more by remember(p.id) { mutableStateOf(false) }
                     var cleanup by remember(p.id) { mutableStateOf(false) }
                     var roomTail by remember(p.id) { mutableStateOf(true) }
+                    val cloneBases = vm.models.filter { it.ready && vm.clonePackReady(it.index) &&
+                        ModelCatalog.previewBase(p.label, it.index) == it.index }
+                    var previewBase by remember(p.id) { mutableIntStateOf(p.cloneBase) }
+                    var choosingBase by remember(p.id) { mutableStateOf(false) }
                     var create by remember(p.id) { mutableStateOf(false) }
                     var consent by remember(p.id) { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1450,7 +1454,12 @@ private fun VoicesScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
                             onClick = {
-                                if (vm.clonePackReady(vm.voice)) create = true
+                                if (cloneBases.isNotEmpty()) {
+                                    val preferred = if (p.cloneReady) p.cloneBase else ModelCatalog.previewBase(p.label, vm.voice)
+                                    previewBase = cloneBases.firstOrNull { it.index == preferred }?.index ?: cloneBases.first().index
+                                    choosingBase = false
+                                    create = true
+                                }
                                 else {
                                     vm.navigate("Settings")
                                     vm.page = "cloning"
@@ -1516,9 +1525,22 @@ private fun VoicesScreen(
                             title = { Text("Create my voice preview") },
                             text = {
                                 Column {
-                                    Text(
-                                        "${if (ModelCatalog.VOICES[vm.voice].hima()) "Hima extracts your speaker identity and speech features." else "OpenVoice converts the selected narrator."} Selected narrator: ${ModelCatalog.VOICES[ModelCatalog.previewBase(p.label, vm.voice)].name}. Listen to the preview before generating."
-                                    )
+                                    Box {
+                                        OutlinedButton(onClick = { choosingBase = true }) {
+                                            Text("Pronunciation base · ${ModelCatalog.VOICES[previewBase].name}")
+                                        }
+                                        DropdownMenu(expanded = choosingBase, onDismissRequest = { choosingBase = false }) {
+                                            cloneBases.forEach { base ->
+                                                DropdownMenuItem(text = { Text(base.name) }, onClick = {
+                                                    previewBase = base.index
+                                                    choosingBase = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    Text(if (ModelCatalog.VOICES[previewBase].hima())
+                                        "Hima generates speech from your recorded reference."
+                                    else "OpenVoice applies your recorded tone to the selected narrator’s pronunciation.")
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(consent, { consent = it })
                                         Text("This is my voice, or I have permission to clone it.")
@@ -1530,7 +1552,7 @@ private fun VoicesScreen(
                                     enabled = consent,
                                     onClick = {
                                         create = false
-                                        vm.speakerAction("clone-create", p.id)
+                                        vm.speakerAction("clone-create", p.id, previewBase)
                                     },
                                 ) {
                                     Text("Create preview")

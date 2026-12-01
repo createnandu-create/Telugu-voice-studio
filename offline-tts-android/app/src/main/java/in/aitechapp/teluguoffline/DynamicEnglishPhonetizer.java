@@ -27,6 +27,8 @@ public final class DynamicEnglishPhonetizer {
     WORDS.put("download", "డౌన్‌లోడ్");
     WORDS.put("easy", "ఈజీ");
     WORDS.put("font", "ఫాంట్");
+    WORDS.put("laptop", "ల్యాప్‌టాప్");
+    WORDS.put("pc", "పీ సీ");
     WORDS.put("app","యాప్");
     WORDS.put("apps","యాప్స్");
     WORDS.put("pixellab", "పిక్సెల్ ల్యాబ్");

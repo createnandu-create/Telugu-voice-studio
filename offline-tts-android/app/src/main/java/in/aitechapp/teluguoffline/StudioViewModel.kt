@@ -877,7 +877,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun speakerAction(action: String, id: String = "") {
+    fun speakerAction(action: String, id: String = "", base: Int = voice) {
         if (busy || recording || loading || verifying >= 0) return
         if (action == "verify" || action == "remove") {
             loading = true
@@ -910,7 +910,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     Intent(getApplication(), StudioJobService::class.java)
                         .setAction(action)
                         .putExtra("profile", id)
-                        .putExtra("voice", voice)
+                        .putExtra("voice", base)
                         .putExtra("consent", action == "speaker-enroll" || action == "clone-create")
                 )
         } catch (e: Exception) {

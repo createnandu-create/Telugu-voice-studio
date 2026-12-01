@@ -4,6 +4,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class WordCoverageTest {
+  @Test public void indistinctOpeningCountsEvenWhenLaterWordsMatch() {
+    assertEquals(0, WordCoverage.compare("ల్యాప్టాప్ లేదు పీసీ లేదు", "అంటూ లేదు పీసీ లేదు").firstMissingOffset);
+    assertEquals(0, WordCoverage.compare("కల పెద్దదైతే", "కథ పెద్దదైతే").firstMissingOffset);
+    assertEquals(-1, WordCoverage.compare("ల్యాప్ టాప్ లేదు", "ల్యాప్టాప్ లేదు").firstMissingOffset);
+  }
+
+  @Test public void laptopAndPcUseStableHimaSpeechSpelling() {
+    String speech = HimaVoice.spokenForm(DynamicEnglishPhonetizer.apply("Laptop PC"));
+    assertEquals("ల్యాప్ టాప్ పీ సీ", speech);
+    assertEquals(speech, HimaVoice.spokenForm(speech));
+    assertEquals(speech, HimaVoice.spokenForm("ల్యాప్‌టాప్ పీసీ"));
+  }
+
   @Test public void shortWordOmittedInLongUnseenSentence() {
     String text = "మొక్కకు నీరు పోసే ముందు మట్టి కాస్త తడిగా ఉందో గమనించండి";
     WordCoverage result = WordCoverage.compare(text, text.replace("కాస్త ", ""));

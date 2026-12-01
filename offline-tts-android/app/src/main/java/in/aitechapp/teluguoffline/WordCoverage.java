@@ -53,21 +53,35 @@ final class WordCoverage {
       }
     }
     boolean[] deleted = new boolean[n];
+    boolean[] matched = new boolean[n];
     for (int i = n, j = m; i > 0;) {
       if (j == 0 || path[i][j] == 1) deleted[--i] = true;
       else if (path[i][j] == 2) j--;
-      else { i--; j--; }
+      else { i--; j--; matched[i] = letters.charAt(i) == target.charAt(j); }
     }
     int start = 0, missing = 0, first = -1;
     for (int w = 0; w < count; w++) {
       int drops = 0, length = ends[w] - start;
-      for (int i = start; i < ends[w]; i++) if (deleted[i]) drops++;
-      if (drops > 0 && drops * 4 >= length * 3) {
+      int hits = 0;
+      for (int i = start; i < ends[w]; i++) {
+        if (deleted[i]) drops++;
+        if (matched[i]) hits++;
+      }
+      // Losing the opening word can be masked by an otherwise accurate long transcript.
+      boolean twoConsonants = length == 2 && isTeluguConsonant(letters.charAt(start))
+          && isTeluguConsonant(letters.charAt(start + 1));
+      boolean lostOpening = w == 0 && ((length >= 4 && hits * 3 < length)
+          || (twoConsonants && hits < 2));
+      if (lostOpening || (drops > 0 && drops * 4 >= length * 3)) {
         if (missing++ == 0) first = starts[w];
       }
       start = ends[w];
     }
     return new WordCoverage(row[m] / (double)Math.max(1, n), missing, first);
+  }
+
+  private static boolean isTeluguConsonant(char c) {
+    return c >= 'క' && c <= 'హ' && Character.isLetter(c);
   }
 
   private static final Pattern SOURCE_WORD = Pattern.compile("[\\p{L}\\p{M}\\p{N}\u200c\u200d]+");

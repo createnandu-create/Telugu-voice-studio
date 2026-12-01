@@ -317,13 +317,17 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         else if (padded.isFile) padded else File(folder, "narration.wav")
     }
 
+    private fun planFor(text: String, base: Int, directed: Boolean) =
+        if (ModelCatalog.VOICES[base].english()) EnglishPromo.plan(text, directed)
+        else NarrationDirector.planExact(text, NarrationDirector.Style.AUTO)
+
     fun direct() {
         if (script.isBlank()) {
             notice = "Paste your script first."
             return
         }
         if (plannedScript != script || plan.isEmpty()) {
-            plan = NarrationDirector.planExact(script, NarrationDirector.Style.AUTO)
+            plan = planFor(script, voice, youtuber)
             plannedScript = script
         }
         step = 2
@@ -371,7 +375,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         commaBuffer = true
         carefulDiction = true
         femaleSoftening = false
-        plan = NarrationDirector.planExact(script, NarrationDirector.Style.AUTO)
+        plan = planFor(script, voice, true)
         plannedScript = script
         youtuber = true
         questionLift = true
@@ -418,7 +422,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         voices.distinct().forEach { (base, clone) ->
             val selected = base == voice && clone == activeClone
             val controls = if (selected) currentSpeech() else controlsFor(base, clone)
-            val segments = if (selected) plan else NarrationDirector.planExact(script, NarrationDirector.Style.AUTO)
+            val segments = if (selected) plan else planFor(script, base, controls.youtuber)
             jobs.put(JSONObject(PlanStorage(script, base, segments, clone).json()).put("speech", controls.json()))
         }
         val last = voices.last()
@@ -535,7 +539,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         clearActiveAudio()
         val revision = workspaceRevision
         generatePending = true
-        val segments =
+        val segments = if (englishVoice) EnglishPromo.plan(text, youtuber) else
             NarrationDirector.planExact(text, NarrationDirector.Style.AUTO).map {
                 NarrationDirector.Segment(it.text, NarrationDirector.Emotion.NEUTRAL, 1f, 1f, 500)
             }
@@ -669,7 +673,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (busy || recording) return
         clearActiveAudio()
         selectNarrator(index, "", false)
-        renderCheck(if (englishVoice) "Guess what! My smart speaker finally learned a joke. Just kidding! <laugh>" else "నమస్కారం. మీ కథను స్పష్టంగా వినిపిద్దాం.")
+        renderCheck(if (englishVoice) "No laptop. No PC. Just your phone. Meet Voice Studio. Try it today." else "నమస్కారం. మీ కథను స్పష్టంగా వినిపిద్దాం.")
         val previewRevision = workspaceRevision
         viewModelScope.launch {
             var started = false
@@ -1005,7 +1009,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         it.emotion == NarrationDirector.Emotion.NEUTRAL && it.rate == 1f &&
                             it.pitch == 1f && it.pauseAfterMs == 220
                     }) {
-                    plan = NarrationDirector.planExact(script, NarrationDirector.Style.AUTO)
+                    plan = planFor(script, voice, youtuber)
                     plannedScript = script
                     savePlan()
                 }

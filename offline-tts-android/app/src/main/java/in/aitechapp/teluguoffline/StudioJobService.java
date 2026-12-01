@@ -300,7 +300,7 @@ public final class StudioJobService extends Service {
         throw new IOException("Install OpenVoice before generating a cloned voice");
     }
     List<NarrationDirector.Segment> renderSegments =
-        voice.english() ? plan.segments : speech.renderSegments(plan.segments);
+        voice.english() ? EnglishPromo.phrases(plan.segments, speech.youtuber) : speech.renderSegments(plan.segments);
     if (voice.tiny() || voice.hima()) {
       List<NarrationDirector.Segment> adjusted = new java.util.ArrayList<>();
       for (NarrationDirector.Segment segment : renderSegments) {

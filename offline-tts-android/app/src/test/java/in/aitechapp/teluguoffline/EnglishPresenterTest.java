@@ -15,6 +15,21 @@ public class EnglishPresenterTest {
     assertEquals(oldDirectory, new AlternativePack(parent, female).root);
   }
 
+  @Test public void promoPlansTheReadAndPreservesManualPauses() {
+    String ad = "No laptop. No PC. Meet Voice Studio. Turn your idea into a story. Ready to record? Try it today.";
+    var plan = EnglishPromo.plan(ad, true);
+    DirectionContract.validate(ad, plan);
+    assertEquals(NarrationDirector.Emotion.WELCOME, plan.get(2).emotion);
+    assertEquals(NarrationDirector.Emotion.MOTIVATING, plan.get(3).emotion);
+    assertEquals(NarrationDirector.Emotion.QUESTION, plan.get(4).emotion);
+    assertEquals(NarrationDirector.Emotion.CALL_TO_ACTION, plan.get(5).emotion);
+    assertEquals("No laptop. No PC.", EnglishPromo.phrases(plan, true).get(0).text);
+    assertEquals(6, EnglishPromo.phrases(EnglishPromo.plan(ad, false), false).size());
+    var first = plan.get(0);
+    plan.set(0, new NarrationDirector.Segment(first.text, first.emotion, first.rate, first.pitch, 400));
+    assertEquals(6, EnglishPromo.phrases(plan, true).size());
+  }
+
   @Test public void acronymPronunciationPreservesOtherWords() {
     assertEquals("No pee see. A piece of popcorn. MPC and PCI.", SupertonicVoice.spokenText("No PC. A piece of popcorn. MPC and PCI."));
   }

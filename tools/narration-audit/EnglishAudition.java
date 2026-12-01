@@ -9,9 +9,9 @@ public final class EnglishAudition {
   public static void main(String[] args) throws Exception {
     File models = new File(args[0]), out = new File(args[1]);
     AtomicBoolean cancel = new AtomicBoolean();
-    String script = "No laptop. No PC. All I have in my hand is just one phone. "
-        + "Guess what! That's enough to get started.";
-    var plan = NarrationDirector.planExact(script, NarrationDirector.Style.AUTO);
+    String script = "No laptop. No PC. Just your phone. Meet Voice Studio. "
+        + "Turn your next idea into a story. Ready to record? Try it today.";
+    var plan = EnglishPromo.phrases(EnglishPromo.plan(script, true), true);
     File male = new File(out, "English-Presenter.wav"), female = new File(out, "English-Presenter-Female.wav");
     for (var voice : ModelCatalog.VOICES) {
       if (!voice.english()) continue;

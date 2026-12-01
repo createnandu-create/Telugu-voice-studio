@@ -123,6 +123,6 @@ jobs:
           set -euo pipefail
           tag="v0.8.20-${GITHUB_SHA:0:12}"
           (cd dist && sha256sum * > SHA256SUMS.txt)
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title 'Telugu Voice Studio v0.8.20' --notes 'Separate English Presenter Male and Female presets, a shared offline download and matched pronunciation samples.'
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title 'Telugu Voice Studio v0.8.20' --notes 'English Presenter Male and Female with professional promo delivery, a shared offline download and two matched ad samples.'
           gh release download "$tag" -D "$RUNNER_TEMP/release-check"
           for file in dist/*; do cmp "$file" "$RUNNER_TEMP/release-check/$(basename "$file")"; done

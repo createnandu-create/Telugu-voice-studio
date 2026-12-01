@@ -808,7 +808,8 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                                 enabled = !vm.busy,
                                 label = {
                                     Text(
-                                        if (vm.youtuber) "✓ Auto direction" else "Auto direction",
+                                        if (vm.englishVoice) (if (vm.youtuber) "✓ Promo delivery" else "Promo delivery")
+                                        else if (vm.youtuber) "✓ Auto direction" else "Auto direction",
                                         maxLines = 1,
                                         fontSize = 11.sp,
                                     )
@@ -826,7 +827,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                 items(vm.plan.indices.toList(), key = { it }) { index ->
                     val segment = vm.plan[index]
                     Panel {
-                        val isTechnical = if (vm.englishNotation) EnglishNotation.read(segment.text) != segment.text.trim() else vm.explainTechnical && TechnicalTelugu.explain(segment.text) != segment.text.trim()
+                        val isTechnical = if (vm.englishVoice) vm.spokenLine(segment.text) != segment.text.trim() else if (vm.englishNotation) EnglishNotation.read(segment.text) != segment.text.trim() else vm.explainTechnical && TechnicalTelugu.explain(segment.text) != segment.text.trim()
                         Row {
                             Text(
                                 "${index+1}".padStart(2, '0'),
@@ -841,7 +842,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                             Column(Modifier.weight(1f)) {
                                 Text(segment.text)
                                 if (isTechnical) {
-                                    Text("Spoken Telugu", fontSize = 12.sp, color = Muted)
+                                    Text(if (vm.englishVoice) "Spoken English" else "Spoken Telugu", fontSize = 12.sp, color = Muted)
                                     Text(vm.spokenLine(segment.text), style = MaterialTheme.typography.bodyMedium)
                                 }
                                 Text(
@@ -2466,6 +2467,12 @@ private fun AudioIdentityPanel(file: File, selected: String) {
 
 @Composable
 private fun DeliveryPanel(vm: StudioViewModel) {
+    if (vm.englishVoice) {
+        Text("Promo delivery shapes the opening hook, product reveal and call to action. Edit a line below to change its pace or pause.",
+            style = MaterialTheme.typography.bodySmall, color = Muted)
+        return
+    }
+
     Panel {
         SectionLabel("OFFLINE DELIVERY CONTROLS")
         Text(if (vm.activeClone.isEmpty()) ModelCatalog.VOICES[vm.voice].name else vm.profiles.firstOrNull { it.id == vm.activeClone }?.name ?: "Cloned voice", style = MaterialTheme.typography.titleMedium)

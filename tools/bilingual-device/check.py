@@ -43,6 +43,10 @@ def translate(script, expected):
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
         root = screen()
+        if not any(n.get("package") == PACKAGE for n in root.iter("node")):
+            print(adb("logcat", "-b", "crash", "-d"), flush=True)
+            print(adb("logcat", "-d", "-s", "MlKit:*", "MLKit:*", "ActivityManager:I")[-5000:], flush=True)
+            raise RuntimeError("App left the foreground during translation")
         for node in root.iter("node"):
             value = node.get("text", "")
             if node.get("class") == "android.widget.EditText" and expected in value.lower():

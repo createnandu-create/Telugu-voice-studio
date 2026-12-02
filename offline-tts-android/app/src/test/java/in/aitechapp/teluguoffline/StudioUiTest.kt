@@ -18,6 +18,34 @@ class StudioUiTest {
     @get:Rule val compose = createAndroidComposeRule<StudioActivity>()
 
     @Test
+    fun bilingualBatchSnapshotsEachScriptWithItsNarrator() {
+        val source = "చేతిలో ఉన్నది ఒక్క ఫోన్ మాత్రమే."
+        val reviewed = "All I have is a phone."
+        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[StudioViewModel::class.java]
+        val english = ModelCatalog.VOICES.indexOfFirst { it.english() && it.gender == "Female" }
+        val telugu = ModelCatalog.VOICES.indexOfFirst { it.hima() }
+        val dir = compose.activity.filesDir
+        fun batches() = dir.listFiles().orEmpty().filter { it.name.startsWith("batch-") && it.extension == "json" }
+        val existing = batches().toSet()
+        compose.waitUntil(15000) { !vm.loading && vm.models.isNotEmpty() }
+        compose.runOnIdle {
+            vm.edit(source)
+            vm.generateBatch(listOf(telugu to "", english to ""), reviewed)
+        }
+        compose.waitUntil(15000) { batches().any { it !in existing } }
+        val file = batches().first { it !in existing }
+        val plans = org.json.JSONObject(file.readText()).getJSONArray("plans")
+        org.junit.Assert.assertEquals(2, plans.length())
+        for ((i, pair) in listOf(telugu to source, english to reviewed).withIndex()) {
+            val plan = PlanStorage.parse(plans.getJSONObject(i).toString())
+            org.junit.Assert.assertEquals(pair.first, plan.voice)
+            org.junit.Assert.assertEquals(pair.second, plan.script)
+            DirectionContract.validate(plan.script, plan.segments)
+        }
+        compose.runOnIdle { org.junit.Assert.assertEquals(source, vm.script) }
+    }
+
+    @Test
     fun teluguScriptWithEnglishPresenterOffersBothBeforeRendering() {
         val source = "చేతిలో ఉన్నది ఒక్క ఫోన్ మాత్రమే."
         val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[StudioViewModel::class.java]

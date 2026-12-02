@@ -21,6 +21,7 @@ internal fun LanguageOptions(vm: StudioViewModel) {
     var progress by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var english by rememberSaveable(source) { mutableStateOf("") }
+    var machineTranslated by rememberSaveable(source) { mutableStateOf(false) }
     var presenter by rememberSaveable { mutableIntStateOf(if (vm.englishVoice) vm.voice else -1) }
     val selected = presenters.firstOrNull { it.index == presenter } ?: presenters.firstOrNull()
     val usable = english.isNotBlank() && english.length <= 60000 && BilingualScript.unsupportedLine(english) == null
@@ -64,8 +65,8 @@ internal fun LanguageOptions(vm: StudioViewModel) {
                     }
                 }
                 if (vm.hasTelugu && english.isBlank()) {
-                    val verb = if (installed == false) "Download pack & translate" else "Translate on this device"
-                    if (installed == false) Text("One-time Telugu translation download (about 30 MB).")
+                    val verb = "Translate with Google"
+                    if (installed == false) Text("First tap downloads the Telugu pack (about 30 MB). Translation runs on this device.")
                     OutlinedButton(enabled = installed != null && progress.isEmpty(), onClick = {
                         val download = installed == false
                         scope.launch {
@@ -76,9 +77,11 @@ internal fun LanguageOptions(vm: StudioViewModel) {
                                     installed = true
                                     progress = "Translating…"
                                 }
+                                machineTranslated = true
                             } catch (e: Exception) {
                                 if (e is CancellationException) throw e
                                 error = "Translation could not finish. ${e.localizedMessage.orEmpty()}"
+                                check++
                             } finally {
                                 progress = ""
                             }
@@ -90,8 +93,12 @@ internal fun LanguageOptions(vm: StudioViewModel) {
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(value = english, onValueChange = { english = it }, enabled = progress.isEmpty(),
                     label = { Text("Review or enter English") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6)
-                if (vm.hasTelugu) Text("Automatic translation by Google Translate. Check names and numbers before rendering.",
-                    style = MaterialTheme.typography.bodySmall)
+                if (machineTranslated) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.google_translate_attribution),
+                        contentDescription = "Powered by Google Translate")
+                    Text("Check names and numbers before rendering.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (english.isNotBlank() && !usable) Text("Use English text under 60,001 characters.", color = MaterialTheme.colorScheme.error)
                 Button(enabled = canQueue && usable && selected != null, onClick = {
                     selected?.let { vm.generateBatch(listOf(it.index to ""), english.trim()) }

@@ -36,7 +36,6 @@ internal object BilingualScript {
                     val span = line.substring(start, end)
                     if (hasTelugu(span)) {
                         val words = span.trim()
-                        require(words.length <= 4000) { "Add a sentence break to the line longer than 4,000 characters." }
                         val result = render(words).trim()
                         require(result.isNotEmpty()) { "A sentence returned empty. Retry the translation." }
                         append(span.takeWhile(Char::isWhitespace)).append(result).append(span.takeLastWhile(Char::isWhitespace))

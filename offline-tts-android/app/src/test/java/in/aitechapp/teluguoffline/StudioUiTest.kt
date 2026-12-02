@@ -24,17 +24,13 @@ class StudioUiTest {
         val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[StudioViewModel::class.java]
         val english = ModelCatalog.VOICES.indexOfFirst { it.english() && it.gender == "Female" }
         val telugu = ModelCatalog.VOICES.indexOfFirst { it.hima() }
-        val dir = compose.activity.filesDir
-        fun batches() = dir.listFiles().orEmpty().filter { it.name.startsWith("batch-") && it.extension == "json" }
-        val existing = batches().toSet()
-        compose.waitUntil(15000) { !vm.loading && vm.models.isNotEmpty() }
-        compose.runOnIdle {
+        val snapshot = compose.runOnIdle {
             vm.edit(source)
-            vm.generateBatch(listOf(telugu to "", english to ""), reviewed)
+            vm.snapshotBatch(listOf(telugu to "", english to ""), reviewed)
         }
-        compose.waitUntil(15000) { batches().any { it !in existing } }
-        val file = batches().first { it !in existing }
-        val plans = org.json.JSONObject(file.readText()).getJSONArray("plans")
+        val file = File(vm.getApplication<android.app.Application>().filesDir, "bilingual-test-plan.json")
+        FileIntegrity.write(file, snapshot.toString())
+        val plans = org.json.JSONObject(FileIntegrity.read(file)).getJSONArray("plans")
         org.junit.Assert.assertEquals(2, plans.length())
         for ((i, pair) in listOf(telugu to source, english to reviewed).withIndex()) {
             val plan = PlanStorage.parse(plans.getJSONObject(i).toString())

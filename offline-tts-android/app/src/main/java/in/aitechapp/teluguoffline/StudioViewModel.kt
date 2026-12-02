@@ -433,19 +433,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             languageOptions = true
             return
         }
-        val jobs = org.json.JSONArray()
-        voices.distinct().forEach { (base, clone) ->
-            val text = if (ModelCatalog.VOICES[base].english()) english else script
-            val selected = base == voice && clone == activeClone
-            val controls = if (selected) currentSpeech() else controlsFor(base, clone)
-            val segments = if (selected && plannedScript == text && plan.isNotEmpty()) plan else planFor(text, base, controls.youtuber)
-            jobs.put(JSONObject(PlanStorage(text, base, segments, clone).json()).put("speech", controls.json()))
-        }
+        val batch = snapshotBatch(voices, english)
         languageOptions = false
         val last = voices.last()
         selectNarrator(last.first, last.second, false)
         val id = java.util.UUID.randomUUID().toString()
-        val batch = JSONObject().put("plans", jobs).put("next", 0)
         clearActiveAudio()
         val revision = workspaceRevision
         generatePending = true
@@ -467,6 +459,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 generatePending = false
             }
         }
+    }
+
+    internal fun snapshotBatch(voices: List<Pair<Int,String>>, english: String): JSONObject {
+        val jobs = org.json.JSONArray()
+        voices.distinct().forEach { (base, clone) ->
+            val text = if (ModelCatalog.VOICES[base].english()) english else script
+            val selected = base == voice && clone == activeClone
+            val controls = if (selected) currentSpeech() else controlsFor(base, clone)
+            val segments = if (selected && plannedScript == text && plan.isNotEmpty()) plan else planFor(text, base, controls.youtuber)
+            jobs.put(JSONObject(PlanStorage(text, base, segments, clone).json()).put("speech", controls.json()))
+        }
+        return JSONObject().put("plans", jobs).put("next", 0)
     }
 
     private fun startJob(action: String, index: Int = voice, id: String = java.util.UUID.randomUUID().toString(), label: String = "") {

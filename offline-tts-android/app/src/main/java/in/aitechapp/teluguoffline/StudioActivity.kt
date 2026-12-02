@@ -590,6 +590,13 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                     }
                 }
             }
+            if ((vm.step == 0 && vm.hasTelugu) || (vm.englishVoice && vm.unsupportedEnglishLine != null && vm.step != 3)) {
+                item {
+                    OutlinedButton(onClick = { vm.languageOptions = true }) {
+                        Text(if (vm.hasTelugu) "Narrate in Telugu or US English" else "Review English text")
+                    }
+                }
+            }
             if (vm.step == 0) {
                 item {
                     Panel {
@@ -655,7 +662,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                         Text("Generate with multiple voices")
                     }
                     if (batchDialog) {
-                        val ready = vm.models.filter { it.ready }
+                        val ready = vm.models.filter { it.ready && (vm.unsupportedEnglishLine == null || !ModelCatalog.VOICES[it.index].english()) }
                         val voices = ready.filterNot { ModelCatalog.VOICES[it.index].fastPitch() }.map { (it.index to "") to it.name } +
                             vm.profiles.filter { p -> vm.clonePackReady(p.cloneBase) && p.cloneReady && ready.any { it.index == p.cloneBase } }
                                 .map { (it.cloneBase to it.id) to (it.name + " · Cloned") }
@@ -1041,7 +1048,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
         if (vm.step == 1 || vm.step == 2) {
             Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 StepNavigation(
-                    if (vm.step == 1) "Continue to direction →" else "Generate / Resume",
+                    if (vm.englishVoice && vm.unsupportedEnglishLine != null) "Choose language" else if (vm.step == 1) "Continue to direction →" else "Generate / Resume",
                     vm.canSubmit && !vm.recording,
                     { vm.step-- },
                     { if (vm.step == 1) vm.direct() else vm.generate() },
@@ -1049,6 +1056,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
             }
         }
     }
+    if (vm.languageOptions) LanguageOptions(vm)
     if (editing >= 0 && editing < vm.plan.size) {
         val i = editing
         val segment = vm.plan[i]

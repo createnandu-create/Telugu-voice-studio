@@ -18,6 +18,26 @@ class StudioUiTest {
     @get:Rule val compose = createAndroidComposeRule<StudioActivity>()
 
     @Test
+    fun teluguScriptWithEnglishPresenterOffersBothBeforeRendering() {
+        val source = "చేతిలో ఉన్నది ఒక్క ఫోన్ మాత్రమే."
+        val vm = androidx.lifecycle.ViewModelProvider(compose.activity)[StudioViewModel::class.java]
+        compose.runOnIdle {
+            vm.edit(source)
+            val male = ModelCatalog.VOICES.indexOfFirst { it.english() }
+            vm.choose(male)
+            vm.direct()
+        }
+        compose.onNodeWithText("Narration language").assertExists()
+        compose.onNodeWithText("Render English").assertIsNotEnabled()
+        compose.onNodeWithText("Render both languages").assertIsNotEnabled()
+        compose.onNodeWithText("Close").performClick()
+        compose.runOnIdle {
+            org.junit.Assert.assertEquals(source, vm.script)
+            org.junit.Assert.assertNull(vm.latest)
+        }
+    }
+
+    @Test
     fun scriptPromptCopiesCurrentEditorContentAndPlaceholder() {
         verifyPromptClipboard("సంక్రాంతి ముగ్గులు")
     }

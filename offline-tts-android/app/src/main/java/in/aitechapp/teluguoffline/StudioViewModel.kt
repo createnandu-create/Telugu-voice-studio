@@ -244,6 +244,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             applyControls(controlsFor(index, clone))
             persist()
         }
+        if (autoRender && englishVoice && unsupportedEnglishLine != null) {
+            requestedSelection = null
+            languageOptions = true
+            return
+        }
         if (autoRender && script.isNotBlank() && models.any { it.index == index && it.ready } &&
             !(activeRunId.isNotEmpty() && busy)) requestedSelection = workspaceRevision
     }
@@ -321,7 +326,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (ModelCatalog.VOICES[base].english()) EnglishPromo.plan(text, directed)
         else NarrationDirector.planExact(text, NarrationDirector.Style.AUTO)
 
+    val unsupportedEnglishLine by derivedStateOf { BilingualScript.unsupportedLine(script) }
+    val hasTelugu by derivedStateOf { BilingualScript.hasTelugu(script) }
+    var languageOptions by mutableStateOf(false)
+    val teluguNarrator get() = models.firstOrNull { it.ready && it.index == voice && !englishVoice }
+        ?: models.firstOrNull { it.ready && ModelCatalog.VOICES[it.index].hima() }
+        ?: models.firstOrNull { it.ready && !ModelCatalog.VOICES[it.index].english() && !ModelCatalog.VOICES[it.index].fastPitch() }
+
     fun direct() {
+        if (englishVoice && unsupportedEnglishLine != null) {
+            languageOptions = true
+            return
+        }
         if (script.isBlank()) {
             notice = "Paste your script first."
             return
@@ -400,7 +416,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun generate() = generateBatch(listOf(voice to activeClone))
 
-    fun generateBatch(voices: List<Pair<Int,String>>) {
+    fun generateBatch(voices: List<Pair<Int,String>>, reviewedEnglish: String? = null) {
         if (!canSubmit || generatePending || recording || verifying >= 0 || loading) {
             notice = "Finish the current task first."
             return
@@ -410,21 +426,22 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 "Split this script into parts under 60,000 characters. Your text has been kept."
             return
         }
+        if (voices.isEmpty() || script.isBlank()) return
+        val english = reviewedEnglish ?: script
         if (voices.any { ModelCatalog.VOICES[it.first].english() } &&
-            script.codePoints().anyMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) != Character.UnicodeScript.LATIN }) {
-            notice = "English Presenter reads English scripts. Select a Telugu voice for this script."
+            (english.isBlank() || english.length > 60000 || BilingualScript.unsupportedLine(english) != null)) {
+            languageOptions = true
             return
         }
-        direct()
-        if (plan.isEmpty()) return
-        if (voices.isEmpty()) return
         val jobs = org.json.JSONArray()
         voices.distinct().forEach { (base, clone) ->
+            val text = if (ModelCatalog.VOICES[base].english()) english else script
             val selected = base == voice && clone == activeClone
             val controls = if (selected) currentSpeech() else controlsFor(base, clone)
-            val segments = if (selected) plan else planFor(script, base, controls.youtuber)
-            jobs.put(JSONObject(PlanStorage(script, base, segments, clone).json()).put("speech", controls.json()))
+            val segments = if (selected && plannedScript == text && plan.isNotEmpty()) plan else planFor(text, base, controls.youtuber)
+            jobs.put(JSONObject(PlanStorage(text, base, segments, clone).json()).put("speech", controls.json()))
         }
+        languageOptions = false
         val last = voices.last()
         selectNarrator(last.first, last.second, false)
         val id = java.util.UUID.randomUUID().toString()

@@ -12,8 +12,13 @@ def adb(*args, data=None):
 
 
 def screen():
-    adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
-    return ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml"))
+    for _ in range(8):
+        adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+        try:
+            return ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml"))
+        except ET.ParseError:
+            time.sleep(1)
+    raise RuntimeError("Android accessibility window unavailable")
 
 
 def tap(label, timeout=90):
@@ -37,7 +42,7 @@ def translate(script, expected):
     adb("shell", "run-as", PACKAGE, "mkdir", "-p", "shared_prefs")
     adb("shell", "run-as", PACKAGE, "sh", "-c",
         "'cat > shared_prefs/StudioActivity.xml'", data=ET.tostring(prefs, encoding="utf-8"))
-    adb("shell", "am", "start", "-n", PACKAGE + "/in.aitechapp.teluguoffline.StudioActivity")
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/in.aitechapp.teluguoffline.StudioActivity")
     tap("Narrate in Telugu or US English")
     tap("Translate with Google")
     deadline = time.monotonic() + 240

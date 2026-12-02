@@ -41,4 +41,4 @@ jobs:
           script: |
             adb shell getprop ro.product.cpu.abilist
             adb install "$RUNNER_TEMP/narrator.apk"
-            python3 tools/bilingual-device/check.py
+            python3 tools/bilingual-device/check.py || { adb logcat -b crash -d; adb shell dumpsys activity exit-info in.aitechapp.teluguoffline.fresh; exit 1; }

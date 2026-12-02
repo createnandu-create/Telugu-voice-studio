@@ -1,0 +1,44 @@
+name: Verify published APK translation online and in airplane mode
+on:
+  push:
+    branches: [telugu-voice-testing]
+    paths: ['.github/workflows/bilingual-device.yml', 'tools/bilingual-device/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the APK for this app version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" offline-tts-android/app/build.gradle)
+          for i in $(seq 1 60); do
+            tag=$(gh release list -L 10 --json tagName --jq '.[].tagName' | awk -v prefix="v$version-" 'index($0,prefix)==1 {print;exit}')
+            if [ -n "$tag" ]; then break; fi
+            sleep 15
+          done
+          test -n "$tag"
+          gh release download "$tag" -p "TeluguVoiceStudio-v$version.apk" -p SHA256SUMS.txt
+          grep " TeluguVoiceStudio-v$version.apk$" SHA256SUMS.txt | sha256sum --check
+          mv "TeluguVoiceStudio-v$version.apk" "$RUNNER_TEMP/narrator.apk"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb shell getprop ro.product.cpu.abilist
+            adb install "$RUNNER_TEMP/narrator.apk"
+            python3 tools/bilingual-device/check.py

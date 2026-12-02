@@ -34,11 +34,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
           script: |
             adb shell getprop ro.product.cpu.abilist
             adb install "$RUNNER_TEMP/narrator.apk"
+            adb shell pm grant in.aitechapp.teluguoffline.fresh android.permission.POST_NOTIFICATIONS
             python3 tools/bilingual-device/check.py || { adb logcat -b crash -d; adb shell dumpsys activity exit-info in.aitechapp.teluguoffline.fresh; exit 1; }

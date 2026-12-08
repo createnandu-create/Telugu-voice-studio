@@ -8,15 +8,33 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Decode existing private PCM or legacy AAC references without modifying them. */
 public final class ReferenceAudio {
+  static final class Excerpt {
+    final float[] samples;
+    final int startMs;
+    Excerpt(float[] samples, int startMs) { this.samples = samples; this.startMs = startMs; }
+  }
+
+  static Excerpt excerpt(File input, AtomicBoolean cancel) throws Exception {
+    if (LongReference.needed(input)) {
+      int frames = LongReference.frames(input);
+      try (RandomAccessFile file = new RandomAccessFile(input, "r")) {
+        int start = LongReference.excerptStart(file, frames, cancel);
+        return new Excerpt(LongReference.read(file, start, 15 * LongReference.RATE), start / 24);
+      }
+    }
+    float[] audio = read(input, cancel);
+    int start = ReferenceLevel.excerptStart(audio);
+    return new Excerpt(Arrays.copyOfRange(audio, start, start + Math.min(audio.length, 15 * 24000)), start / 24);
+  }
+
   public static float[] read(File input, AtomicBoolean cancel) throws Exception {
     if (input.getName().endsWith(".wav")) {
       long bytes = PcmWave.validate(input);
       int rate = PcmWave.sampleRate(input);
       if (bytes > rate * 2L * 61) throw new IOException("Use a recording under one minute.");
-      float[] x = new float[(int) bytes / 2];
+      float[] x;
       try (RandomAccessFile f = new RandomAccessFile(input, "r")) {
-        f.seek(44);
-        for (int i = 0; i < x.length; i++) x[i] = Short.reverseBytes(f.readShort()) / 32768f;
+        x = LongReference.read(f, 0, (int)(bytes / 2));
       }
       return OfflineDenoiser.resample(x, rate, 24000, cancel);
     }

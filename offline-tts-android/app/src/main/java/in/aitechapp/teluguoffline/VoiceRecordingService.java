@@ -46,7 +46,7 @@ public final class VoiceRecordingService extends Service {
         if (active) return START_NOT_STICKY;
         name = i.getStringExtra("name");
         label = i.getStringExtra("label");
-        start();
+        start(RecordingClock.minutes(i.getIntExtra("minutes", RecordingClock.DEFAULT_MINUTES)));
       } else if ("pause".equals(action)
           && active
           && clock.state() == RecordingClock.State.RECORDING) {
@@ -67,7 +67,7 @@ public final class VoiceRecordingService extends Service {
     return START_NOT_STICKY;
   }
 
-  private void start() throws Exception {
+  private void start(int minutes) throws Exception {
     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
         != android.content.pm.PackageManager.PERMISSION_GRANTED)
       throw new SecurityException("Allow microphone access to record your voice.");
@@ -85,7 +85,7 @@ public final class VoiceRecordingService extends Service {
         new Notification.Builder(this, "voice-recording")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Recording your voice")
-            .setContentText("Microphone active · maximum 60 seconds")
+            .setContentText("Microphone active · " + minutes + " minute limit")
             .setOngoing(true)
             .setContentIntent(
                 PendingIntent.getActivity(
@@ -126,7 +126,7 @@ public final class VoiceRecordingService extends Service {
     discard = false;
     finishing = false;
     recorder.startRecording();
-    clock.start(SystemClock.elapsedRealtime());
+    clock.start(SystemClock.elapsedRealtime(), minutes);
     elapsedMs = 0;
     active = true;
     status = "Recording · " + effects;
@@ -142,14 +142,15 @@ public final class VoiceRecordingService extends Service {
       output.seek(44);
       byte[] buffer = new byte[2400];
       long count = 0, lastMeter = 0;
-      while (!stopping && count < 24000 * 2 * 60L) {
+      final long maxBytes = clock.limitMs() * 48;
+      while (!stopping && count < maxBytes) {
         int n = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
         if (n < 0) {
           if (!stopping) throw new IOException("Microphone read error " + n);
           break;
         }
         if (n == 0 || discard || stopping) continue;
-        n = (int) Math.min(n & ~1, 24000 * 2 * 60L - count);
+        n = (int) Math.min(n & ~1, maxBytes - count);
         output.seek(44 + count);
         output.write(buffer, 0, n);
         count += n;
@@ -202,8 +203,8 @@ public final class VoiceRecordingService extends Service {
                 if (capture != null && capture.isAlive())
                   throw new IOException("Microphone did not stop. Capture retained for recovery.");
                 if (raw != null && raw.length() > 44) {
-                  RecordingCleanup.Result cleaned =
-                      RecordingCleanup.file(raw, profiles.wave(profileId));
+                  long durationMs =
+                      RecordingCleanup.save(raw, profiles.wave(profileId));
                   profiles.save(
                       profileId,
                       name == null ? "My voice" : name,
@@ -216,8 +217,8 @@ public final class VoiceRecordingService extends Service {
                           + String.format(
                               java.util.Locale.US,
                               "%02d:%02d",
-                              cleaned.samples.length / 24000 / 60,
-                              cleaned.samples.length / 24000 % 60)
+                              durationMs / 60000,
+                              durationMs / 1000 % 60)
                           + " · Audio cleaned";
                 } else
                   status = failure.isEmpty() ? "No audio captured. Try recording again." : failure;

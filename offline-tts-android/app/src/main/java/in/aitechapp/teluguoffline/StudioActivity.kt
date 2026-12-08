@@ -1314,19 +1314,19 @@ private fun VoicesScreen(
                 }
                 if (vm.recording) {
                     Text(
-                        duration(vm.recordMillis),
+                        "${duration(vm.recordMillis)} / ${duration(VoiceRecordingService.clock.limitMs())}",
                         fontSize = 40.sp,
                         fontFamily = Manrope,
                         fontWeight = FontWeight.Bold,
                     )
                     LinearProgressIndicator(
-                        progress = { vm.recordMillis / 60000f },
+                        progress = { vm.recordMillis / VoiceRecordingService.clock.limitMs().toFloat() },
                         modifier = Modifier.fillMaxWidth(),
                         color = Vermilion,
                         trackColor = Line,
                     )
                     Text(
-                        if (vm.paused) "Paused · time is held" else "Recording · up to 60 seconds",
+                        if (vm.paused) "Paused · time is held" else "Recording · stops at the selected limit",
                         color = Muted,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1339,10 +1339,15 @@ private fun VoicesScreen(
                         Secondary("Stop & save", Icons.Outlined.Stop) { vm.recordingAction("stop") }
                     }
                 } else {
-                    Text(
-                        "Record up to 60 seconds. Navigation will not stop your recording.",
-                        color = Muted,
-                    )
+                    Text("Recording limit", style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(3, 10, 15, RecordingClock.MAX_MINUTES).forEach { minutes ->
+                            FilterChip(selected = vm.recordingMinutes == minutes,
+                                onClick = { vm.selectRecordingMinutes(minutes) },
+                                label = { Text("$minutes min") })
+                        }
+                    }
+                    Text("The full recording is saved. Cloning uses up to 15 seconds selected from it.", color = Muted)
                     Primary("New voice recording", !vm.busy) { showRecord = true }
                 }
                 Text(vm.recordingStatus + if (vm.recording) "" else if (vm.clonePackReady(vm.voice)) " · Voice cloning ready offline" else " · Install the selected cloning pack in Settings", fontSize = 12.sp, color = Muted)
@@ -2609,6 +2614,7 @@ private fun CloningScreen(vm: StudioViewModel) {
         item {
             TextButton(onClick = { vm.page = "" }) { Text("← Settings") }
             PageTitle("Your voice, locally", "Create a preview before using a personal narrator.")
+            OutlinedButton(onClick = { vm.navigate("Voices") }) { Text("Record a voice reference") }
         }
         item {
             Panel {

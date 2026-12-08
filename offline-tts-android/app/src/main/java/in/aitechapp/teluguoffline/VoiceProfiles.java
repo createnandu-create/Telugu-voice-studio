@@ -190,12 +190,26 @@ public final class VoiceProfiles {
     if (audio(id).getName().endsWith(".wav")) {
       int rate = PcmWave.sampleRate(audio(id));
       int count = (int) ((toMs - fromMs) * rate / 1000);
-      float[] x = new float[count];
-      try (RandomAccessFile input = new RandomAccessFile(audio(id), "r")) {
-        input.seek(44 + fromMs * rate / 1000 * 2);
-        for (int i = 0; i < count; i++) x[i] = Short.reverseBytes(input.readShort()) / 32768f;
+      File dest = wave(next);
+      File part = new File(dest.getPath() + ".part");
+      try {
+        try (RandomAccessFile input = new RandomAccessFile(audio(id), "r");
+             RandomAccessFile out = new RandomAccessFile(part, "rw")) {
+          PcmWave.header(out, 2L*count, rate);
+          input.seek(44 + fromMs * rate / 1000 * 2);
+          byte[] buffer = new byte[16384];
+          for (int left = count * 2; left > 0;) {
+            int size = Math.min(left, buffer.length);
+            input.readFully(buffer, 0, size);
+            out.write(buffer, 0, size);
+            left -= size;
+          }
+          out.getFD().sync();
+        }
+        FileIntegrity.promote(part, dest);
+      } finally {
+        part.delete();
       }
-      PcmWave.write(wave(next), x, rate);
       JSONObject p = get(id);
       save(
           next,

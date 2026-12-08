@@ -49,15 +49,15 @@ public final class LifecycleTest {
             .equals("న\u200Cమస్కారం"),
         "interior Telugu joiner preserved");
     RecordingClock clock = new RecordingClock();
-    clock.start(100);
+    clock.start(100, 3);
     check(clock.elapsed(10100) == 10000, "record ten seconds");
     clock.pause(10100);
     check(clock.elapsed(50100) == 10000, "pause excludes wall time");
     clock.resume(50100);
     check(clock.elapsed(90100) == 50000, "navigation does not reset clock");
-    check(clock.limit(100100), "60 second cap");
-    clock.stop(100100);
-    check(clock.elapsed(999999) == 60000, "stop stable across reopen");
+    check(!clock.limit(100100) && clock.limit(220100), "three minute default excludes pause");
+    clock.stop(220100);
+    check(clock.elapsed(999999) == 180000, "stop stable across reopen");
     File root = Files.createTempDirectory("model-lifecycle").toFile();
     byte[] data = new byte[300000];
     new Random(1).nextBytes(data);
@@ -170,7 +170,8 @@ public final class LifecycleTest {
               failed && part.length() == 100000,
               endpoint + " retains partial and rejects invalid content");
       }
-      clock.start(120000);
+      clock.start(120000, 20);
+      check(!clock.limit(1319999) && clock.limit(1320000), "twenty minute cap");
       clock.stop(125000);
       check(clock.elapsed(180000) == 5000, "interruption records actual duration, not 60s");
     } finally {

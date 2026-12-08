@@ -10,6 +10,11 @@ final class ReferenceLevel {
   private static final double LIMIT = Math.pow(10, -1.5 / 20);
 
   static float[] excerpt(float[] audio) {
+    int start = excerptStart(audio);
+    return Arrays.copyOfRange(audio, start, start + Math.min(audio.length, RATE * 15));
+  }
+
+  static int excerptStart(float[] audio) {
     int length = Math.min(audio.length, RATE * 15);
     double energy = 0, best = -1;
     int start = 0;
@@ -21,7 +26,7 @@ final class ReferenceLevel {
         start = i - length + 1;
       }
     }
-    return Arrays.copyOfRange(audio, start, start + length);
+    return start;
   }
 
   static double loudness(float[] audio) {

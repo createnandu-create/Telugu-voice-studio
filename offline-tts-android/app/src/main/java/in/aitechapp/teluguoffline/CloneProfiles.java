@@ -63,10 +63,10 @@ public final class CloneProfiles {
     if (profiles.root().getUsableSpace() < 20_000_000)
       throw new IOException("Free 20 MB for the private preview");
     progress.update("Creating voice · reading consented reference…");
-    float[] target = ReferenceAudio.read(profiles.audio(id), cancel);
+    ReferenceAudio.Excerpt excerpt = ReferenceAudio.excerpt(profiles.audio(id), cancel);
+    float[] target = excerpt.samples;
     if (target.length < 240000)
       throw new IOException("Use at least 10 seconds of your own clear voice");
-    target = ReferenceLevel.excerpt(target);
     if (p.optInt("cleanCount", 0) == 0 && !OfflineDenoiser.VERSION.equals(p.optString("enhancer"))) {
       ReferenceLevel.normalize(target, false, cancel);
       float[] cleaned = OfflineDenoiser.process(target, 24000, cancel,
@@ -108,6 +108,8 @@ public final class CloneProfiles {
           .put("cloneToneSha", FileIntegrity.sha256(new File(folder, hima?"hima.bin":"tone256.bin")))
           .put("cloneBase", base)
           .put("cloneConsent", true)
+          .put("cloneReferenceStartMs", excerpt.startMs)
+          .put("cloneReferenceDurationMs", target.length / 24)
           .put("cloneSourceSha", FileIntegrity.sha256(profiles.audio(id)))
           .put("cloneCreated", System.currentTimeMillis());
       FileIntegrity.write(new File(profiles.root(), id + ".json"), p.toString());

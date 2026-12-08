@@ -9,12 +9,26 @@ public final class RecordingClock {
     STOPPED
   }
 
+  public static final int DEFAULT_MINUTES = 3;
+  public static final int MAX_MINUTES = 20;
+
+  public static int minutes(int requested) {
+    switch (requested) {
+      case 3: case 10: case 15: case MAX_MINUTES: return requested;
+      default: return DEFAULT_MINUTES;
+    }
+  }
+
+  private long limitMs = DEFAULT_MINUTES * 60000L;
+  public synchronized long limitMs() { return limitMs; }
+
   private State state = State.IDLE;
   private long accumulated, start;
 
-  public synchronized void start(long now) {
+  public synchronized void start(long now, int minutes) {
     if (state == State.RECORDING || state == State.PAUSED)
       throw new IllegalStateException("Recording already active.");
+    limitMs = minutes(minutes) * 60000L;
     accumulated = 0;
     start = now;
     state = State.RECORDING;
@@ -33,7 +47,7 @@ public final class RecordingClock {
   }
 
   public synchronized long elapsed(long now) {
-    return Math.min(60000, accumulated + (state == State.RECORDING ? Math.max(0, now - start) : 0));
+    return Math.min(limitMs, accumulated + (state == State.RECORDING ? Math.max(0, now - start) : 0));
   }
 
   public synchronized void stop(long now) {
@@ -46,6 +60,6 @@ public final class RecordingClock {
   }
 
   public synchronized boolean limit(long now) {
-    return elapsed(now) >= 60000;
+    return elapsed(now) >= limitMs;
   }
 }

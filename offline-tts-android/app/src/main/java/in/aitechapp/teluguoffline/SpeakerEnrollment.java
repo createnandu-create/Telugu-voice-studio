@@ -20,27 +20,15 @@ public final class SpeakerEnrollment {
       throw new IOException("Install the speaker encoder in Settings → Advanced recording tools.");
     File source = profiles.audio(id);
     progress.update("Enrolling · reading reference…");
-    float[] audio = ReferenceAudio.read(source, cancel);
+    ReferenceAudio.Excerpt excerpt = ReferenceAudio.excerpt(source, cancel);
+    float[] audio = excerpt.samples;
     if (audio.length < 24000 * 10)
       throw new IOException("Record at least 10 seconds of clear speech for enrollment.");
     if (!OfflineDenoiser.VERSION.equals(metadata.optString("enhancer")))
       audio =
           OfflineDenoiser.process(
               audio, 24000, cancel, p -> progress.update("Enrolling · noise reduction " + p + "%"));
-    // Choose the highest-energy contiguous 15 seconds, not disconnected snippets that alter
-    // identity.
-    int count = Math.min(audio.length, 24000 * 15), best = 0;
-    double energy = 0, bestEnergy;
-    for (int i = 0; i < count; i++) energy += audio[i] * audio[i];
-    bestEnergy = energy;
-    for (int i = count; i < audio.length; i++) {
-      energy += audio[i] * audio[i] - audio[i - count] * audio[i - count];
-      if (energy > bestEnergy) {
-        bestEnergy = energy;
-        best = i - count + 1;
-      }
-    }
-    float[] stem = Arrays.copyOfRange(audio, best, best + count);
+    float[] stem = audio;
     int active = 0;
     for (int start = 0; start < stem.length; start += 240) {
       double sum = 0;
@@ -73,8 +61,8 @@ public final class SpeakerEnrollment {
               .put("format", "float32-le-l2-normalized")
               .put("sourceSha256", FileIntegrity.sha256(source))
               .put("referenceSha256", FileIntegrity.sha256(wave))
-              .put("startMs", best / 24)
-              .put("durationMs", count / 24)
+              .put("startMs", excerpt.startMs)
+              .put("durationMs", stem.length / 24)
               .put(
                   "scope",
                   "Speaker fingerprint only. No compatible Telugu cloning model installed.")

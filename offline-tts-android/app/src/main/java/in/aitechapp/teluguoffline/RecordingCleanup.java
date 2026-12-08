@@ -38,6 +38,12 @@ public final class RecordingCleanup {
     return new Result(out, 0, 0);
   }
 
+  static long save(File raw, File output) throws IOException {
+    if (LongReference.needed(raw)) LongReference.level(raw, output, true, new AtomicBoolean());
+    else file(raw, output);
+    return PcmWave.validate(output) * 500 / PcmWave.sampleRate(output);
+  }
+
   public static Result file(File raw, File output) throws IOException {
     long bytes = PcmWave.validate(raw);
     if (bytes > 24000 * 2 * 61L) throw new IOException("Reference exceeds one minute");

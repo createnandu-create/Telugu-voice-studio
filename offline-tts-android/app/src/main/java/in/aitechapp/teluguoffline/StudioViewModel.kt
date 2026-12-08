@@ -88,6 +88,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     var selectedReference by mutableStateOf("")
     var recording by mutableStateOf(false)
     var paused by mutableStateOf(false)
+    var recordingMinutes by mutableIntStateOf(RecordingClock.minutes(prefs.getInt("recordingMinutes", RecordingClock.DEFAULT_MINUTES)))
+        private set
+    fun selectRecordingMinutes(value: Int) {
+        if (VoiceRecordingService.active) return
+        recordingMinutes = RecordingClock.minutes(value)
+        prefs.edit().putInt("recordingMinutes", recordingMinutes).apply()
+    }
     var recordMillis by mutableLongStateOf(0L)
     var recordingStatus by mutableStateOf("Your voice stays on this device")
     var entries by mutableStateOf<Map<String, String>>(emptyMap())
@@ -869,6 +876,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     Intent(getApplication(), VoiceRecordingService::class.java)
                         .setAction("start")
                         .putExtra("name", name)
+                        .putExtra("minutes", recordingMinutes)
                         .putExtra("label", label)
                 )
         } catch (e: Exception) {
@@ -1276,7 +1284,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 val id = p.getString("id")
                 val capture = File(library.root(), "$id-capture.wav")
                 if (capture.isFile && !library.wave(id).isFile)
-                    RecordingCleanup.file(capture, library.wave(id))
+                    RecordingCleanup.save(capture, library.wave(id))
                 library.save(
                     p.getString("id"),
                     p.optString("name", "Recovered voice"),

@@ -46,8 +46,11 @@ press("20 min")
 press("New voice recording")
 press("android.widget.CheckBox", "class")
 press("Start recording")
-time.sleep(5)
 folder = "files/voice-profiles/"
+for _ in range(30):
+    if "pending-recording.json" in private("ls", folder).splitlines():
+        break
+    time.sleep(1)
 pending = json.loads(private("cat", folder + "pending-recording.json"))
 capture = folder + pending["id"] + "-capture.wav"
 press("Pause")

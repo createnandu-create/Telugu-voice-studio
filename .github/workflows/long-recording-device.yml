@@ -34,18 +34,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Provide a virtual microphone for the emulator
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y pulseaudio pulseaudio-utils
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=recorder_fixture
-          pactl set-default-source recorder_fixture.monitor
+          cat > ~/.asoundrc <<'ALSA'
+          pcm.!default { type null }
+          ALSA
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -audio pa
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -audio alsa
           script: |
             adb emu avd hostmicon
             adb install "$RUNNER_TEMP/recorder.apk"

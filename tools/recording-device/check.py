@@ -1,9 +1,8 @@
 """Capture the selected 20-minute limit through the UI on a disposable Android emulator."""
 import json
-import re
 import subprocess
 import time
-from xml.etree import ElementTree
+from shlex import quote
 
 PACKAGE = "in.aitechapp.teluguoffline.fresh"
 
@@ -13,21 +12,10 @@ def adb(*args):
 
 
 def press(label, attr="text"):
-    deadline = time.monotonic() + 60
-    while time.monotonic() < deadline:
-        adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
-        try:
-            root = ElementTree.fromstring(adb("exec-out", "cat", "/sdcard/window.xml"))
-        except ElementTree.ParseError:
-            time.sleep(1)
-            continue
-        for node in root.iter("node"):
-            if node.get(attr) == label and node.get("enabled") == "true":
-                left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
-                adb("shell", "input", "tap", str((left + right)//2), str((top + bottom)//2))
-                return
-        time.sleep(1)
-    raise RuntimeError("Missing recording control: " + label)
+    result = adb("shell", "am", "instrument", "-w", "-e", "attr", quote(attr),
+                 "-e", "label", quote(label), "studio.recorder.fixture/.FixtureControl")
+    if "INSTRUMENTATION_CODE: -1" not in result:
+        raise RuntimeError("Cannot activate " + label + ": " + result)
 
 
 def private(*args):
@@ -48,7 +36,7 @@ press("android.widget.CheckBox", "class")
 press("Start recording")
 folder = "files/voice-profiles/"
 for _ in range(30):
-    if "pending-recording.json" in private("ls", folder).splitlines():
+    if subprocess.run(["adb", "shell", "run-as", PACKAGE, "test", "-f", folder + "pending-recording.json"]).returncode == 0:
         break
     time.sleep(1)
 pending = json.loads(private("cat", folder + "pending-recording.json"))

@@ -32,7 +32,7 @@ adb("shell", "am", "start", "-W", "-n", PACKAGE + "/in.aitechapp.teluguoffline.S
 press("Voices tab", "content-desc")
 press("20 min")
 press("New voice recording")
-press("android.widget.CheckBox", "class")
+press("Recording consent", "consent")
 press("Start recording")
 folder = "files/voice-profiles/"
 for _ in range(30):

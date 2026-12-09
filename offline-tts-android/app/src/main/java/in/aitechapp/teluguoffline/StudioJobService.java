@@ -138,6 +138,7 @@ public final class StudioJobService extends Service {
                   this,
                   intent.getStringExtra("profile"),
                   intent.getIntExtra("voice", 0),
+                  intent.getBooleanExtra("nativeHima", false),
                   cancelled,
                   message -> status = message);
               status =
@@ -290,13 +291,15 @@ public final class StudioJobService extends Service {
     boolean cloned = !plan.cloneProfile.isEmpty();
     JSONObject clone = null;
     File cloneDirectory = null;
+    boolean nativeHima = false;
     if (cloned) {
       VoiceProfiles profiles = new VoiceProfiles(this);
       clone = profiles.get(plan.cloneProfile);
       cloneDirectory = CloneProfiles.directory(profiles, clone);
       if (plan.voice != clone.optInt("cloneBase", 0)) throw new IOException("Reselect the cloned voice and generate again.");
-      if (voice.hima() && !new HimaClonePack(this).ready()) throw new IOException("Install Hima cloning first");
-      if (!voice.hima() && !new OpenVoiceModelStore(getFilesDir()).ready())
+      nativeHima = HimaClonePack.REV.equals(clone.optString("cloneModel"));
+      if (nativeHima && !new HimaClonePack(this).ready()) throw new IOException("Install Hima cloning first");
+      if (!nativeHima && !new OpenVoiceModelStore(getFilesDir()).ready())
         throw new IOException("Install OpenVoice before generating a cloned voice");
     }
     List<NarrationDirector.Segment> renderSegments =
@@ -358,7 +361,7 @@ public final class StudioJobService extends Service {
             .put(
                 "engine",
                 cloned
-                    ? (voice.hima() ? "Hima native voice cloning" : "OpenVoice V2 tone conversion · " + voice.name)
+                    ? (nativeHima ? "Hima native voice cloning" : "OpenVoice V2 tone conversion · " + voice.name)
                     : voice.engine())
             .put("model_sha", voice.installedSha)
             .put("question_lift", speech.questionLift)
@@ -400,7 +403,7 @@ public final class StudioJobService extends Service {
             if (alternative == null) {
               File pack = new AlternativePack(store.root,voice).root;
               if(voice.fastPitch()) PackTopology.prepare(this,new File(pack,"fastpitch-pace.pb"),FastPitchVoice.TOPOLOGY_SHA);
-              alternative = cloned && voice.hima() ? new HimaClonePack(this).voice(cloneDirectory,cancelled)
+              alternative = nativeHima ? new HimaClonePack(this).voice(cloneDirectory,cancelled)
                   : voice.english() ? new SupertonicVoice(pack, voice.englishPreset(), cancelled)
                   : voice.hima() ? new HimaVoice(pack,voice.name,cancelled)
                   : voice.syspin() ? new SyspinVoice(pack,cancelled)
@@ -490,7 +493,7 @@ public final class StudioJobService extends Service {
       if (alternative != null) alternative.close();
     }
     check();
-    if (cloned && !voice.hima()) {
+    if (cloned && !nativeHima) {
       File converted = new File(journal.directory, "cloned");
       converted.mkdirs();
       List<File> convertedChunks = new ArrayList<>();
@@ -621,7 +624,7 @@ public final class StudioJobService extends Service {
             .put(
                 "engine",
                 cloned
-                    ? (voice.hima() ? "Hima native voice cloning" : "OpenVoice V2 tone conversion / " + voice.name)
+                    ? (nativeHima ? "Hima native voice cloning" : "OpenVoice V2 tone conversion / " + voice.name)
                     : voice.engine())
             .put("voice", cloned ? "clone-" + plan.cloneProfile : voice.id)
             .put("voice_name", cloned ? clone.getString("name") : voice.name)

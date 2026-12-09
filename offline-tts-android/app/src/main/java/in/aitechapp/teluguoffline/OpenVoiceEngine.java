@@ -33,7 +33,7 @@ public final class OpenVoiceEngine implements AutoCloseable {
 
   public static float[] read(File file) throws IOException {
     int n = (int) (PcmWave.validate(file) / 2);
-    if (n > 24000 * 65) throw new IOException("Split voice conversion into short chunks");
+    if (n > PcmWave.sampleRate(file) * 65) throw new IOException("Split voice conversion into short chunks");
     float[] x = new float[n];
     try (RandomAccessFile f = new RandomAccessFile(file, "r")) {
       f.seek(44);

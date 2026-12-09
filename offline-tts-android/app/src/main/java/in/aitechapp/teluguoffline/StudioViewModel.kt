@@ -32,6 +32,7 @@ data class ProfileRow(
     val cloneReady: Boolean = false,
     val clonePreview: File? = null,
     val cloneBase: Int = 0,
+    val nativeHima: Boolean = false,
 )
 
 data class ProjectRow(val folder: File, val name: String, val ready: Boolean, val duration: Double)
@@ -79,7 +80,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     var renderingFolder by mutableStateOf<File?>(null)
     var himaCloneReady by mutableStateOf(false)
     val englishVoice get() = ModelCatalog.VOICES[voice].english()
-    fun clonePackReady(base: Int) = !ModelCatalog.VOICES[base].english() && if (ModelCatalog.VOICES[base].hima()) himaCloneReady else cloneModelReady
+    fun clonePackReady(base: Int) = cloneModelReady || (ModelCatalog.VOICES[base].hima() && himaCloneReady)
+    fun clonePackReady(p: ProfileRow) = if (p.nativeHima) himaCloneReady else cloneModelReady
     var cloneModelReady by mutableStateOf(false)
     var activeClone by mutableStateOf("")
     var referenceStatus by mutableStateOf("")
@@ -277,7 +279,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun chooseClone(id: String, autoRender: Boolean = false) {
         val p = profiles.firstOrNull { it.id == id && it.cloneReady } ?: return
-        if (!clonePackReady(p.cloneBase)) {
+        if (!clonePackReady(p)) {
             notice = "Install the matching pack in Settings → Voice cloning."
             return
         }
@@ -916,7 +918,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun speakerAction(action: String, id: String = "", base: Int = voice) {
+    fun speakerAction(action: String, id: String = "", base: Int = voice, nativeHima: Boolean = false) {
         if (busy || recording || loading || verifying >= 0) return
         if (action == "verify" || action == "remove") {
             loading = true
@@ -949,6 +951,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     Intent(getApplication(), StudioJobService::class.java)
                         .setAction(action)
                         .putExtra("profile", id)
+                        .putExtra("nativeHima", nativeHima)
                         .putExtra("voice", base)
                         .putExtra("consent", action == "speaker-enroll" || action == "clone-create")
                 )
@@ -1218,6 +1221,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 cloneFolder != null,
                                 cloneFolder?.let { folder -> File(folder, "preview.wav") },
                                 it.optInt("cloneBase", 0),
+                                it.optString("cloneModel") == HimaClonePack.REV,
                             )
                         }
                     }

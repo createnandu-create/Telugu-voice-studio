@@ -47,6 +47,7 @@ public final class ReferenceEnhancement {
         PcmWave.write(output, audio, 24000);
       }
       OfflineDenoiser.check(cancel);
+      ReferencePauses.shorten(output, cancel);
       int count = original.optInt("cleanCount", 0) + 1;
       long now = System.currentTimeMillis();
       original

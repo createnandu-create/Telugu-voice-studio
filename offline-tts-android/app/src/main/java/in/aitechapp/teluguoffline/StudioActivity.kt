@@ -664,7 +664,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                     if (batchDialog) {
                         val ready = vm.models.filter { it.ready && (vm.unsupportedEnglishLine == null || !ModelCatalog.VOICES[it.index].english()) }
                         val voices = ready.filterNot { ModelCatalog.VOICES[it.index].fastPitch() }.map { (it.index to "") to it.name } +
-                            vm.profiles.filter { p -> vm.clonePackReady(p.cloneBase) && p.cloneReady && ready.any { it.index == p.cloneBase } }
+                            vm.profiles.filter { p -> vm.clonePackReady(p) && p.cloneReady && ready.any { it.index == p.cloneBase } }
                                 .map { (it.cloneBase to it.id) to (it.name + " · Cloned") }
                         var excluded by remember { mutableStateOf(emptySet<Pair<Int, String>>()) }
                         val selected = voices.map { it.first }.toSet() - excluded
@@ -712,7 +712,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                     )
                 }
                 items(
-                    vm.profiles.filter { it.cloneReady && vm.clonePackReady(it.cloneBase) },
+                    vm.profiles.filter { it.cloneReady && vm.clonePackReady(it) },
                     key = { "clone-" + it.id },
                 ) { p ->
                     Surface(
@@ -734,7 +734,7 @@ private fun StudioScreen(vm: StudioViewModel, play: (File) -> Unit, export: (Fil
                                     softWrap = false,
                                     fontSize = 14.sp,
                                 )
-                                Text("${if (ModelCatalog.VOICES[p.cloneBase].hima()) "Hima" else "OpenVoice"} · ${p.label} · ${ModelCatalog.VOICES[p.cloneBase].name}", fontSize = 10.sp, color = Muted)
+                                Text("${if (p.nativeHima) "Hima" else "OpenVoice"} · ${p.label} · ${ModelCatalog.VOICES[p.cloneBase].name}", fontSize = 10.sp, color = Muted)
                             }
                             IconButton(onClick = { p.clonePreview?.let(play) }) {
                                 Icon(Icons.Outlined.PlayArrow, "Preview cloned ${p.name}")
@@ -1285,7 +1285,10 @@ private fun VoicesScreen(
     export: (File) -> Unit,
     record: (String, String) -> Unit,
 ) {
-    var showRecord by remember { mutableStateOf(false) }
+    var showRecord by rememberSaveable { mutableStateOf(false) }
+    var guided by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val reading = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.refresh() }
     var edit by remember { mutableStateOf<ProfileRow?>(null) }
     var trim by remember { mutableStateOf<ProfileRow?>(null) }
     var deleting by remember { mutableStateOf<ProfileRow?>(null) }
@@ -1339,16 +1342,25 @@ private fun VoicesScreen(
                         Secondary("Stop & save", Icons.Outlined.Stop) { vm.recordingAction("stop") }
                     }
                 } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(!guided, { guided = false }, label = { Text("Free recording") })
+                        FilterChip(guided, { guided = true }, label = { Text("Guided reading") })
+                    }
                     Text("Recording limit", style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(3, 10, 15, RecordingClock.MAX_MINUTES).forEach { minutes ->
                             FilterChip(selected = vm.recordingMinutes == minutes,
-                                onClick = { vm.selectRecordingMinutes(minutes) },
+                                onClick = { vm.selectRecordingMinutes(minutes); if (guided && vm.checkerReady && !vm.busy) showRecord = true },
                                 label = { Text("$minutes min") })
                         }
                     }
-                    Text("The full recording is saved. Cloning uses up to 15 seconds selected from it.", color = Muted)
-                    Primary("New voice recording", !vm.busy) { showRecord = true }
+                    Text(if (guided) "Read one line at a time. Only verified lines are saved. Cloning uses up to 15 seconds."
+                        else "The full recording is saved. Cloning uses up to 15 seconds selected from it.", color = Muted)
+                    if (guided && !vm.checkerReady) {
+                        Text("Guided reading checks each Telugu line on this device. Install the speech check once.")
+                        Primary("Download offline speech check", !vm.busy && !vm.loading) { vm.installChecker() }
+                        if (vm.busy) Text(vm.status)
+                    } else Primary(if (guided) "Read script" else "New voice recording", !vm.busy) { showRecord = true }
                 }
                 Text(vm.recordingStatus + if (vm.recording) "" else if (vm.clonePackReady(vm.voice)) " · Voice cloning ready offline" else " · Install the selected cloning pack in Settings", fontSize = 12.sp, color = Muted)
             }
@@ -1396,9 +1408,9 @@ private fun VoicesScreen(
                     var more by remember(p.id) { mutableStateOf(false) }
                     var cleanup by remember(p.id) { mutableStateOf(false) }
                     var roomTail by remember(p.id) { mutableStateOf(true) }
-                    val cloneBases = vm.models.filter { it.ready && vm.clonePackReady(it.index) &&
-                        ModelCatalog.previewBase(p.label, it.index) == it.index }
+                    val cloneBases = vm.models.filter { it.ready && vm.clonePackReady(it.index) }
                     var previewBase by remember(p.id) { mutableIntStateOf(p.cloneBase) }
+                    var nativeHima by remember(p.id) { mutableStateOf(false) }
                     var choosingBase by remember(p.id) { mutableStateOf(false) }
                     var create by remember(p.id) { mutableStateOf(false) }
                     var consent by remember(p.id) { mutableStateOf(false) }
@@ -1475,9 +1487,11 @@ private fun VoicesScreen(
                         TextButton(
                             onClick = {
                                 if (cloneBases.isNotEmpty()) {
-                                    val preferred = if (p.cloneReady) p.cloneBase else if (vm.englishVoice) cloneBases.first().index else ModelCatalog.previewBase(p.label, vm.voice)
+                                    val preferred = if (p.cloneReady) p.cloneBase else vm.voice
                                     previewBase = cloneBases.firstOrNull { it.index == preferred }?.index ?: cloneBases.first().index
                                     choosingBase = false
+                                    consent = false
+                                    nativeHima = !vm.cloneModelReady || (p.nativeHima && vm.himaCloneReady)
                                     create = true
                                 }
                                 else {
@@ -1498,7 +1512,7 @@ private fun VoicesScreen(
                             IconButton(onClick = { p.clonePreview?.let(play) }) {
                                 Icon(Icons.Outlined.PlayArrow, "Play cloned preview")
                             }
-                        if (p.cloneReady && vm.clonePackReady(p.cloneBase))
+                        if (p.cloneReady && vm.clonePackReady(p))
                             TextButton(
                                 onClick = {
                                     vm.chooseClone(p.id)
@@ -1553,13 +1567,16 @@ private fun VoicesScreen(
                                             cloneBases.forEach { base ->
                                                 DropdownMenuItem(text = { Text(base.name) }, onClick = {
                                                     previewBase = base.index
+                                                    nativeHima = !vm.cloneModelReady
                                                     choosingBase = false
                                                 })
                                             }
                                         }
                                     }
-                                    Text(if (ModelCatalog.VOICES[previewBase].hima())
-                                        "Hima generates speech from your recorded reference."
+                                    if (ModelCatalog.VOICES[previewBase].hima() && vm.himaCloneReady && vm.cloneModelReady)
+                                        FilterChip(selected = nativeHima, onClick = { nativeHima = !nativeHima }, label = { Text("Use native personal Hima") })
+                                    Text(if (nativeHima && ModelCatalog.VOICES[previewBase].hima())
+                                        "Native Hima uses your reference as the speaker. Install OpenVoice for the selected narrator’s delivery."
                                     else "OpenVoice applies your recorded tone to the selected narrator’s pronunciation.")
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(consent, { consent = it })
@@ -1572,7 +1589,7 @@ private fun VoicesScreen(
                                     enabled = consent,
                                     onClick = {
                                         create = false
-                                        vm.speakerAction("clone-create", p.id, previewBase)
+                                        vm.speakerAction("clone-create", p.id, previewBase, nativeHima && ModelCatalog.VOICES[previewBase].hima())
                                     },
                                 ) {
                                     Text("Create preview")
@@ -1605,7 +1622,9 @@ private fun VoicesScreen(
             label,
             _ ->
             showRecord = false
-            record(name, label)
+            if (guided) reading.launch(Intent(context, GuidedReadingActivity::class.java)
+                .putExtra("name", name).putExtra("label", label).putExtra("minutes", vm.recordingMinutes))
+            else record(name, label)
         }
     edit?.let { p ->
         ProfileDialog("Edit reference", p.name, p.label, p.description, false, { edit = null }) {

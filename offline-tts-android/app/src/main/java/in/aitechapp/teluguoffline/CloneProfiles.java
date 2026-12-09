@@ -12,14 +12,12 @@ public final class CloneProfiles {
     if (!p.optBoolean("cloneConsent", false))
       throw new IOException("Confirm consent and create a voice preview");
     int stored = p.optInt("cloneBase", 0);
-    if (stored != ModelCatalog.previewBase(p.optString("label"), stored))
-      throw new IOException("Create a new preview to use the selected voice label.");
     if (!FileIntegrity.matches(profiles.audio(p.optString("id")), p.optString("cloneSourceSha")))
       throw new IOException("Recording changed; create a new voice preview");
     String revision = p.optString("cloneDirectory");
     if (!revision.matches("[a-zA-Z0-9-]+")) throw new IOException("Create a voice preview first");
     boolean hima=HimaClonePack.REV.equals(p.optString("cloneModel"));
-    if (stored<0 || stored>=ModelCatalog.VOICES.length || hima!=ModelCatalog.VOICES[stored].hima()) throw new IOException("Reselect your personal narrator");
+    if (stored<0 || stored>=ModelCatalog.VOICES.length || (hima && !ModelCatalog.VOICES[stored].hima())) throw new IOException("Reselect your personal narrator");
     if (!hima && !OpenVoiceModelStore.REVISION.equals(p.optString("cloneModel")))
       throw new IOException("Recreate this preview with the installed model");
     File folder = new File(new File(profiles.root(), p.optString("id") + "-clones"), revision);
@@ -38,7 +36,7 @@ public final class CloneProfiles {
       "hima-srinivas.wav", "hima-bhavana.wav", "fastpitch-male.wav", "fastpitch-female.wav"
     };
     File dest = new File(c.getCacheDir(), "openvoice-base-" + voice + ".wav");
-    try (InputStream in = c.getAssets().open("comparison/" + (ModelCatalog.VOICES[voice].syspin() ? ModelCatalog.VOICES[voice].id + ".wav" : names[voice]));
+    try (InputStream in = c.getAssets().open("comparison/" + ((ModelCatalog.VOICES[voice].syspin() || ModelCatalog.VOICES[voice].hima() || ModelCatalog.VOICES[voice].english()) ? ModelCatalog.VOICES[voice].id + ".wav" : names[voice]));
         OutputStream out = new FileOutputStream(dest)) {
       byte[] buffer = new byte[65536];
       int count;
@@ -49,13 +47,14 @@ public final class CloneProfiles {
   }
 
   public static void create(
-      Context context, String id, int base, AtomicBoolean cancel, VoiceModelStore.Progress progress)
+      Context context, String id, int base, boolean nativeHima, AtomicBoolean cancel, VoiceModelStore.Progress progress)
       throws Exception {
     VoiceProfiles profiles = new VoiceProfiles(context);
     JSONObject p = profiles.get(id);
-    base = ModelCatalog.previewBase(p.optString("label"), base);
+    if (base < 0 || base >= ModelCatalog.VOICES.length) throw new IOException("Choose an installed narrator");
     OpenVoiceModelStore models = new OpenVoiceModelStore(context.getFilesDir());
-    boolean hima=ModelCatalog.VOICES[base].hima();
+    boolean hima=nativeHima;
+    if (hima && !ModelCatalog.VOICES[base].hima()) throw new IOException("Select a Hima voice for native cloning");
     HimaClonePack nativePack=new HimaClonePack(context);
     if (hima && !nativePack.ready()) throw new IOException("Install Hima cloning in Settings first");
     if (!hima && !models.ready())

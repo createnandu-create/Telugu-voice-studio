@@ -48,6 +48,21 @@ public final class ReadingCheck extends Instrumentation {
             File saved = new File(app.getFilesDir(), "voice-profiles/guided-test-capture.wav");
             if (saved.length() != 44 + acceptedSamples * 2)
                 throw new AssertionError("Saved capture length differs from accepted takes");
+            // Stage the exact verified pack for the separate UI/microphone smoke test.
+            String rev = "78f9e2ce6fc3a508e4d68a67146579adfd7add42";
+            File pack = new File(app.getFilesDir(), "neural-v1/indic-check-" + rev.substring(0, 12));
+            if (!pack.mkdirs() && !pack.isDirectory()) throw new AssertionError("Pack folder");
+            Method verify = loader.loadClass(PREFIX + "InstallReceipt").getMethod("verify",
+                    File.class, File.class, String.class, String.class);
+            String[][] assets = {{"indicconformer_int8.onnx", "cb60980a93a6ed8fdcd875a4be1dfa5fd050eee95a6db94bfd461feb45cabdfc"},
+                    {"vocab.json", "69fb197067f139f7961e70fed986274f366c7d1c26f777aada635f6237b75d43"}};
+            for (String[] asset : assets) {
+                File dest = new File(pack, asset[0]);
+                java.nio.file.Files.copy(new File(fixtures, asset[0]).toPath(), dest.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                if (!(Boolean)verify.invoke(null, dest, new File(pack, asset[0] + ".receipt"), asset[1], rev))
+                    throw new AssertionError("Speech model checksum");
+            }
             result.putString("result", "Verified ordered lines and saved accepted frames only");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable e) {

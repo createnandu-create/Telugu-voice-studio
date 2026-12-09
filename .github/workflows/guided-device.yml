@@ -4,6 +4,9 @@ on:
     branches: [telugu-voice-testing]
     paths: ['.github/workflows/guided-device.yml', 'tools/guided-device/**']
   workflow_dispatch:
+concurrency:
+  group: guided-recording-android-test
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -30,6 +33,8 @@ jobs:
       - name: Prepare speech fixtures and the matching offline recognizer
         run: |
           bash tools/guided-device/build-check.sh
+          bash tools/recording-device/build-control.sh
+          echo 'pcm.!default { type null }' > ~/.asoundrc
           curl -fLsS --retry 3 'https://huggingface.co/helo-ayush/itantra-models/resolve/78f9e2ce6fc3a508e4d68a67146579adfd7add42/te-IN-1.0.0.itantra' -o "$RUNNER_TEMP/pack.zip"
           echo "79fa256cac907c2e86a8093f9c1d1bcab14d9ee1c7cc1f0b4b578386c07bf68b  $RUNNER_TEMP/pack.zip" | sha256sum -c -
           unzip -j "$RUNNER_TEMP/pack.zip" 'stt/indicconformer_int8.onnx' 'stt/vocab.json' -d "$RUNNER_TEMP/guided-fixtures"
@@ -45,12 +50,20 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -audio alsa
           script: |
             adb shell getprop ro.product.cpu.abilist
             adb install "$RUNNER_TEMP/narrator.apk"
+            adb emu avd hostmicon
             adb install "$RUNNER_TEMP/reading-check.apk"
+            adb install "$RUNNER_TEMP/recorder-control.apk"
             bash tools/guided-device/stage.sh
             adb shell cmd connectivity airplane-mode enable
             adb shell settings get global airplane_mode_on | grep -q 1
             adb shell am instrument -w studio.guided.fixture/.ReadingCheck | tee "$RUNNER_TEMP/guided-result"
             grep -F 'Verified ordered lines and saved accepted frames only' "$RUNNER_TEMP/guided-result"
+            python3 tools/guided-device/check-ui.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Guided-recorder-screen
+          path: guided-screen.png

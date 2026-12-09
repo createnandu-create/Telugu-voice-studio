@@ -1,0 +1,56 @@
+name: Verify guided speech and saved takes on Android 15
+on:
+  push:
+    branches: [telugu-voice-testing]
+    paths: ['.github/workflows/guided-device.yml', 'tools/guided-device/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guided:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the APK for this app version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" offline-tts-android/app/build.gradle)
+          for i in $(seq 1 100); do
+            tag=$(gh release list -L 10 --json tagName --jq '.[].tagName' | awk -v prefix="v$version-" 'index($0,prefix)==1 {print;exit}')
+            if [ -n "$tag" ]; then break; fi
+            sleep 15
+          done
+          test -n "$tag"
+          gh release download "$tag" -p "TeluguVoiceStudio-v$version.apk" -p SHA256SUMS.txt
+          grep " TeluguVoiceStudio-v$version.apk$" SHA256SUMS.txt | sha256sum --check
+          mv "TeluguVoiceStudio-v$version.apk" "$RUNNER_TEMP/narrator.apk"
+      - name: Prepare speech fixtures and the matching offline recognizer
+        run: |
+          bash tools/guided-device/build-check.sh
+          curl -fLsS --retry 3 'https://huggingface.co/helo-ayush/itantra-models/resolve/78f9e2ce6fc3a508e4d68a67146579adfd7add42/te-IN-1.0.0.itantra' -o "$RUNNER_TEMP/pack.zip"
+          echo "79fa256cac907c2e86a8093f9c1d1bcab14d9ee1c7cc1f0b4b578386c07bf68b  $RUNNER_TEMP/pack.zip" | sha256sum -c -
+          unzip -j "$RUNNER_TEMP/pack.zip" 'stt/indicconformer_int8.onnx' 'stt/vocab.json' -d "$RUNNER_TEMP/guided-fixtures"
+          cp tools/guided-device/speech/*.wav "$RUNNER_TEMP/guided-fixtures/"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb shell getprop ro.product.cpu.abilist
+            adb install "$RUNNER_TEMP/narrator.apk"
+            adb install "$RUNNER_TEMP/reading-check.apk"
+            bash tools/guided-device/stage.sh
+            adb shell cmd connectivity airplane-mode enable
+            adb shell settings get global airplane_mode_on | grep -q 1
+            adb shell am instrument -w studio.guided.fixture/.ReadingCheck | tee "$RUNNER_TEMP/guided-result"
+            grep -F 'Verified ordered lines and saved accepted frames only' "$RUNNER_TEMP/guided-result"

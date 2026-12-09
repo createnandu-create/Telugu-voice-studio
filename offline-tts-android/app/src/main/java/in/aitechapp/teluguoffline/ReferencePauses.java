@@ -18,7 +18,8 @@ final class ReferencePauses {
         in.seek(44);
         long quietStart = -1;
         while (in.getFilePointer() < 44 + bytes) {
-          OfflineDenoiser.check(cancel);
+          if (cancel.get() || Thread.currentThread().isInterrupted())
+            throw new java.util.concurrent.CancellationException();
           long at = in.getFilePointer();
           int n = (int)Math.min(frame.length, 44 + bytes - at);
           in.readFully(frame, 0, n);

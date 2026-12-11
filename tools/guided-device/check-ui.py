@@ -1,4 +1,5 @@
 """Operate the recorder through the released UI on a disposable emulator with a silent microphone."""
+import re
 import shlex
 import subprocess
 import time
@@ -43,6 +44,12 @@ press("Start recording")
 deadline = time.monotonic() + 60
 while True:
     screen = labels()
+    if "Viewing full screen" in screen and "Got it" in screen:
+        overlay = ElementTree.fromstring(adb("shell", "cat", "/sdcard/guided.xml"))
+        button = next(n for n in overlay.iter("node") if n.attrib.get("text") == "Got it")
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", button.attrib["bounds"]))
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        continue
     if "Check this line" in screen:
         break
     assert time.monotonic() < deadline, screen

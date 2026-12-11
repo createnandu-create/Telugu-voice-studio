@@ -14,7 +14,7 @@ def adb(*args):
 def press(label, attribute="text"):
     result = adb("shell", "am", "instrument", "-w", "-e", "attr", shlex.quote(attribute),
                  "-e", "label", shlex.quote(label), "studio.recorder.fixture/.FixtureControl")
-    assert "INSTRUMENTATION_CODE: -1" in result, (label, result)
+    assert "INSTRUMENTATION_CODE: -1" in result, (label, result, labels())
 
 
 def labels():
@@ -30,7 +30,12 @@ for permission in ["RECORD_AUDIO", "POST_NOTIFICATIONS"]:
 adb("shell", "am", "start", "-W", "-n", package + "/in.aitechapp.teluguoffline.StudioActivity")
 press("Voices tab", "content-desc")
 press("Guided reading")
-press("3 min")
+deadline = time.monotonic() + 60
+while "Read script" not in (screen := labels()):
+    assert time.monotonic() < deadline, screen
+press("10 min")
+if "Start recording" not in labels():
+    press("Read script")
 press("Recording consent", "consent")
 press("Start recording")
 deadline = time.monotonic() + 60

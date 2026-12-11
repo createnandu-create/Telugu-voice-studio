@@ -25,6 +25,8 @@ def labels():
 
 adb("shell", "wm", "size", "1080x2400")
 adb("shell", "wm", "density", "320")
+# This fresh emulator otherwise puts Android's first-use swipe tutorial over the recorder.
+adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 for permission in ["RECORD_AUDIO", "POST_NOTIFICATIONS"]:
     adb("shell", "pm", "grant", package, "android.permission." + permission)
 adb("shell", "am", "start", "-W", "-n", package + "/in.aitechapp.teluguoffline.StudioActivity")
